@@ -1,0 +1,133 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject MusicCommands Commands
+@inject MusicItems Items
+
+@* The playlists items are added to: a new one first, then those the music server edits, as they are read. A press adds the tracks at the end of the playlist and closes the dialog *@
+<LuxDialog @ref="_dialog" Title="@L["player.addToPlaylist"]" Width="480" Closed="@(() => _reading.Cancel())">
+    <HeaderContent><CloseButton OnClick="@(() => _dialog!.HideAsync())" /></HeaderContent>
+    <ChildContent>
+        <div class="playlists">
+            <button type="button" class="playlist lux-veil" disabled="@_adding" @onclick="@(() => Create(AddAsync))">
+                <span class="new"><LuxIcon Icon="LuxIcons.Add" /></span>
+                <span class="name">@L["player.newPlaylist"]</span>
+            </button>
+            <LuxDivider />
+            @foreach (MusicItem playlist in _playlists)
+            {
+                <button @key="playlist.Ref" type="button" class="playlist lux-veil" disabled="@_adding" @onclick="@(() => AddAsync(playlist.Playlist!))">
+                    <Cover Class="cover" Images="@Addresses.Images(playlist.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="playlist.Icon" />
+                    <span class="name" data-marquee><span class="marquee-text">@playlist.Title</span></span>
+                    <span class="tracks">@playlist.Subtitle</span>
+                </button>
+            }
+            @if (_loading)
+            {
+                <LoadingThread Label="@L["player.library.playlists"]" />
+            }
+        </div>
+    </ChildContent>
+</LuxDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The dialog
+    /// </summary>
+    private LuxDialog? _dialog;
+
+    /// <summary>
+    /// The items to add
+    /// </summary>
+    private IReadOnlyList<MusicItem> _items = [];
+
+    /// <summary>
+    /// The playlists read so far
+    /// </summary>
+    private List<MusicItem> _playlists = [];
+
+    /// <summary>
+    /// Cancels the reading of the playlists when the dialog closes
+    /// </summary>
+    private CancellationTokenSource _reading = new CancellationTokenSource();
+
+    /// <summary>
+    /// The playlists are being read
+    /// </summary>
+    private bool _loading;
+
+    /// <summary>
+    /// The items are being added
+    /// </summary>
+    private bool _adding;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Opens the dialog
+    /// </summary>
+    /// <param name="items">The items to add</param>
+    /// <returns>A task that completes when the playlists are read</returns>
+    public async Task ShowAsync(IReadOnlyList<MusicItem> items)
+    {
+        CancellationTokenSource reading = new CancellationTokenSource();
+
+        this._items = items;
+        this._playlists = [];
+        this._reading = reading;
+        this._loading = true;
+        await this._dialog!.ShowAsync();
+        await this.Commands.RunAsync("player.browseFailed", async client =>
+        {
+            try
+            {
+                await foreach (Playlist playlist in client.EditablePlaylistsAsync(reading.Token))
+                    this._playlists.Add(this.Items.Of(playlist));
+            }
+            catch (OperationCanceledException) when (reading.IsCancellationRequested)
+            {
+                // The dialog closed before the end
+            }
+        });
+        this._loading = false;
+        this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Adds the items to a playlist and closes the dialog
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <returns>Whether the music server added them; otherwise the failure is shown and the dialog stays</returns>
+    private async Task<bool> AddAsync(Playlist playlist)
+    {
+        this._adding = true;
+        this.StateHasChanged();
+        bool added = await this.Commands.AddToPlaylistAsync(playlist, this._items);
+        this._adding = false;
+        if (added)
+            await this._dialog!.HideAsync();
+        return added;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Asks the name of a new playlist, creates it and goes on with it
+    /// </summary>
+    [Parameter, EditorRequired]
+    public Func<Func<Playlist, Task<bool>>, Task> Create { get; set; } = default!;
+
+    #endregion
+}

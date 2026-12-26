@@ -36,10 +36,19 @@ public sealed class ControllerScript : PageModule
     public Task KeepAsync(string name, string value) => this.RunAsync("keep", name, value);
 
     /// <summary>
-    /// Opens the list of the players in the bar of the track
+    /// The order the browser keeps for a list of the library
     /// </summary>
-    /// <returns>A task that completes when the list is open</returns>
-    public Task OpenPlayersAsync() => this.RunAsync("openPlayers");
+    /// <param name="list">The list, as the API names it</param>
+    /// <returns>The name of the order; <see langword="null"/> before the first choice</returns>
+    public Task<string?> OrderAsync(string list) => this.AskAsync<string?>("order", list);
+
+    /// <summary>
+    /// Keeps an order for a list of the library
+    /// </summary>
+    /// <param name="list">The list, as the API names it</param>
+    /// <param name="order">The name of the order</param>
+    /// <returns>A task that completes when the browser keeps it</returns>
+    public Task KeepOrderAsync(string list, string order) => this.RunAsync("keepOrder", list, order);
 
     /// <summary>
     /// Puts the cursor after the text of the search field of the page

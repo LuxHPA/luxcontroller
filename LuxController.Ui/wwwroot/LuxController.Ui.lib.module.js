@@ -3,7 +3,10 @@
 
 // The initializer of this library: Blazor runs it once when the pages start.
 
+import { followPlaces } from './places.js';
 import { searchAgain } from './ui.js';
+
+followPlaces();
 
 /** What takes the keys for itself: the fields, the commands, and whatever the Tab key reaches. */
 const COMMANDS = 'a, button, input, textarea, select, dialog, [popover], [contenteditable], [tabindex]:not([tabindex="-1"])';

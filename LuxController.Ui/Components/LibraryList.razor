@@ -1,0 +1,179 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@implements IDisposable
+@using LuxHPA.Api.Json
+@inject BrowserSession Session
+@inject ControllerScript Script
+@inject MusicCommands Commands
+@inject MusicItems Items
+@inject NavigationManager Navigation
+
+@* A list of the library with its filter, its order and its letters, as far as the music server has them. The filter is in the address, the order is kept by the browser *@
+@if (_order is not null && Session.Info is ControlInfo info)
+{
+    LibraryTools tools = LibraryTools.Of(List, info);
+    LibrarySort? sort = tools.Sort(_order);
+    string? filter = tools.Filtered && !string.IsNullOrWhiteSpace(Filter) ? Filter.Trim() : null;
+    <MusicList @ref="_list" Source="@((info, List, sort, filter))" Read="@((offset, count, cancellation) => ReadAsync(offset, count, sort, filter, cancellation))"
+               Index="@(tools.Indexed && filter is null ? cancellation => Session.Reader.IndexAsync(List, sort, cancellation) : null)"
+               Label="@L["player.library." + List]" Filtered="@(filter is not null)" Covers="Covers" RowHref="RowHref" Chosen="@Chosen">
+        <Tools>
+            @if (tools.Filtered)
+            {
+                <SearchField Filter Placeholder="@L["list.filter"]" Value="@(Filter ?? string.Empty)" ValueChanged="FilterBy" />
+            }
+            @if (tools.Sorts.Count > 1)
+            {
+                <OrderButton List="@List" Offered="tools.Sorts" Order="sort!.Value" OrderChanged="OrderAsync" />
+            }
+            @if (List == "playlists")
+            {
+                <LuxButton Appearance="LuxButtonAppearance.Plain" IconStart="LuxIcons.Add" OnClick="Layout.Dialogs.CreatePlaylistAsync">@L["player.newPlaylist"]</LuxButton>
+            }
+        </Tools>
+    </MusicList>
+}
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The list drawn
+    /// </summary>
+    private MusicList? _list;
+
+    /// <summary>
+    /// The list whose order was read
+    /// </summary>
+    private string? _ordered;
+
+    /// <summary>
+    /// The name of the order the browser keeps, empty for none; <see langword="null"/> until it is read
+    /// </summary>
+    private string? _order;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc/>
+    public void Dispose() => this.Commands.PlaylistsChanged -= this.OnPlaylistsChanged;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => this.Commands.PlaylistsChanged += this.OnPlaylistsChanged;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (this._ordered != this.List)
+            this._order = null;
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The browser answers only once the page is drawn
+        if (this._ordered == this.List)
+            return;
+        this._ordered = this.List;
+        this._order = await this.Script.OrderAsync(this.List) ?? string.Empty;
+        this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads items of the list
+    /// </summary>
+    /// <param name="offset">The index of the first item</param>
+    /// <param name="count">The items at most</param>
+    /// <param name="sort">The order; <see langword="null"/> for the one of the music server</param>
+    /// <param name="filter">The text of the items; <see langword="null"/> for all of them</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The items</returns>
+    private async Task<Page<MusicItem>> ReadAsync(int offset, int count, LibrarySort? sort, string? filter, CancellationToken cancellation) => this.List switch
+    {
+        "artists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageArtist, cancellation, sort, filter), this.Items.Of),
+        "albums" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageAlbum, cancellation, sort, filter), this.Items.Of),
+        "genres" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageGenre, cancellation, sort, filter), this.Items.Of),
+        "playlists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, cancellation, sort, filter), this.Items.Of),
+        _ => throw new InvalidOperationException($"No list {this.List} in the library"),
+    };
+
+    /// <summary>
+    /// Filters the list by a text, in the address of the page
+    /// </summary>
+    /// <param name="text">The text; empty for the whole list</param>
+    private void FilterBy(string text) => this.Navigation.NavigateTo(this.Navigation.GetUriWithQueryParameter("filter", string.IsNullOrWhiteSpace(text) ? null : text), replace: true);
+
+    /// <summary>
+    /// Sorts the list, now and at the next visits
+    /// </summary>
+    /// <param name="sort">The order</param>
+    /// <returns>A task that completes when the browser keeps it</returns>
+    private Task OrderAsync(LibrarySort sort)
+    {
+        this._order = sort.ToString();
+        return this.Script.KeepOrderAsync(this.List, this._order);
+    }
+
+    /// <summary>
+    /// Reads the playlists again after a change
+    /// </summary>
+    private void OnPlaylistsChanged()
+    {
+        if (this.List == "playlists" && this._list is not null)
+            _ = this._list.ReloadAsync();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The list, as the API names it
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string List { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The items are covers, rather than rows
+    /// </summary>
+    [Parameter]
+    public bool Covers { get; set; }
+
+    /// <summary>
+    /// The address a row opens
+    /// </summary>
+    [Parameter]
+    public Func<MusicItem, string>? RowHref { get; set; }
+
+    /// <summary>
+    /// The reference of the row whose detail is beside the list
+    /// </summary>
+    [Parameter]
+    public string? Chosen { get; set; }
+
+    /// <summary>
+    /// The text the list is filtered by, in the address of the page
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "filter")]
+    public string? Filter { get; set; }
+
+    /// <summary>
+    /// The layout, which holds the dialogs
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

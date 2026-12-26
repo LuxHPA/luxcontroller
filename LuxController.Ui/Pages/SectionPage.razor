@@ -3,8 +3,8 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@page "/{Section:regex(^(artists|albums|tracks|genres|playlists|favorites|added|played|services|radio|search|player)$)}"
-@page "/{Section:regex(^(album|artist|playlist)$)}/{*Ref}"
+@page "/{Section:regex(^(tracks|favorites|services|radio|search|player)$)}"
+@page "/{Section:regex(^(album|playlist)$)}/{*Ref}"
 
 @* The places of the navigation and of the bar of the track, each with its title *@
 <MusicPage Title="@L[TitleKey]" />
@@ -17,7 +17,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     private string TitleKey => this.Section switch
     {
-        "artists" or "albums" or "tracks" or "genres" or "playlists" => "player.library." + this.Section,
+        "tracks" => "player.library.tracks",
         "favorites" or "services" or "radio" => "player.roots." + this.Section,
         "search" => "player.search",
         _ => "pages." + this.Section,

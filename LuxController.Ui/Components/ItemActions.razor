@@ -1,0 +1,80 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxIcon = LuxHPA.Design.Icons.LuxIcon
+
+@* The menu of an item, or of all those selected when it is one of them: what plays it, the playlists, where it leads, and at the end what deletes it *@
+@{ int group = 0; }
+@foreach (MusicAction action in Selected is null ? Item.Actions : Item.Actions.Where(MusicActions.TakesMany))
+{
+    @if (group != (group = Group(action)) && action != Item.Actions[0])
+    {
+        <LuxDivider />
+    }
+    <LuxMenuItem @key="action" Icon="@Icon(action)" Danger="@(action == MusicAction.Delete)" OnClick="@(() => Selected is null ? Layout.Dialogs.RunAsync(action, Item) : Layout.Dialogs.RunAsync(action, Selected))">@L[MusicActions.TextKey(action)]</LuxMenuItem>
+}
+
+@code {
+    #region Private methods
+
+    /// <summary>
+    /// The part of the menu an action is in
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <returns>The place of the part, from 1</returns>
+    private static int Group(MusicAction action) => action switch
+    {
+        MusicAction.AddToPlaylist => 2,
+        MusicAction.GoToAlbum or MusicAction.GoToArtist or MusicAction.Info => 3,
+        MusicAction.Rename => 4,
+        MusicAction.Delete => 5,
+        _ => 1,
+    };
+
+    /// <summary>
+    /// The icon of an action
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <returns>The icon</returns>
+    private static LuxIcon Icon(MusicAction action) => action switch
+    {
+        MusicAction.PlayNow => LuxIcons.Play,
+        MusicAction.PlayShuffled => LuxIcons.Shuffle,
+        MusicAction.PlayNext => LuxIcons.PlayNext,
+        MusicAction.AddToQueue => LuxIcons.AddToQueue,
+        MusicAction.StartRadio => LuxIcons.StartRadio,
+        MusicAction.AddToPlaylist => LuxIcons.AddToPlaylist,
+        MusicAction.GoToAlbum => LuxIcons.GoToAlbum,
+        MusicAction.GoToArtist => LuxIcons.GoToArtist,
+        MusicAction.Info => LuxIcons.Info,
+        MusicAction.Rename => LuxIcons.Edit,
+        MusicAction.Delete => LuxIcons.Delete,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The item
+    /// </summary>
+    [Parameter, EditorRequired]
+    public MusicItem Item { get; set; } = default!;
+
+    /// <summary>
+    /// Reads the items selected, when the item is one of more than one
+    /// </summary>
+    [Parameter]
+    public Func<Task<List<MusicItem>>>? Selected { get; set; }
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

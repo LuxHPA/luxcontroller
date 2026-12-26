@@ -6,16 +6,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject MusicCommands Commands
 @inject Formats Formats
 
-@* The volume of a player: a bar over its levels, one step at a time for a player that has none, nothing for a fixed one *@
-@if (Volume.Kind == VolumeKind.Absolute)
+@* The volume of a player: a bar over its levels, − and + for a player that goes by steps and tells no level, the mute alone where there is nothing else to move, nothing for a fixed one *@
+@if (Volume is { Kind: VolumeKind.Absolute, Scale.Count: > 1 })
 {
-    <VolumeBar Value="@(_sending ?? Volume.Scale!.IndexOf(Volume.Value))" Maximum="@(Volume.Scale!.Count - 1)" Text="@Level" Muted="Volume.Muted" ValueChanged="SetAsync" Mute="MuteAsync" />
+    <VolumeBar Value="@(_moving ?? Math.Max(0, Volume.Scale.IndexOf(Volume.Value)))" Maximum="@(Volume.Scale.Count - 1)" Text="@Level" Muted="Volume.Muted" ValueChanged="@(index => _moving = index)" Released="SetAsync" Mute="MuteAsync" />
 }
-else if (Volume.Kind == VolumeKind.Incremental)
+else if (Volume is { Kind: VolumeKind.Incremental, Value: null })
+{
+    <VolumeBar Muted="Volume.Muted" Stepped="StepAsync" Mute="MuteAsync" />
+}
+else if (Volume.Kind != VolumeKind.Fixed)
 {
     <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "player.unmute" : "player.mute"]" OnClick="MuteAsync" />
-    <IconButton Icon="LuxIcons.Decrease" Label="@L["player.volumeDown"]" OnClick="@(() => StepAsync(-1))" />
-    <IconButton Icon="LuxIcons.Increase" Label="@L["player.volumeUp"]" OnClick="@(() => StepAsync(1))" />
 }
 
 @code {
@@ -31,33 +33,25 @@ else if (Volume.Kind == VolumeKind.Incremental)
     #region Fields
 
     /// <summary>
-    /// The index of the level on its way to the player, the last one the slider gave; <see langword="null"/> for none
+    /// The index of the level the slider is on, until the player has it; <see langword="null"/> for the one of the player
     /// </summary>
-    private double? _sending;
+    private double? _moving;
 
     #endregion
 
     #region Private methods
 
     /// <summary>
-    /// Sends the levels of the slider one at a time: those it passes while one is on its way are left out, but for the last
+    /// Sends the level the slider is left on
     /// </summary>
     /// <param name="index">The index of the level on the scale</param>
     /// <returns>A task that completes when the player has the level</returns>
     private async Task SetAsync(double index)
     {
-        bool sending = this._sending.HasValue;
-
-        this._sending = index;
-        if (sending)
-            return;
-        do
-        {
-            index = this._sending.Value;
-            await this.Commands.SendAsync(new PlayerCommand.SetVolume(this.Volume.Scale![(int)index]), Failure);
-        }
-        while (this._sending != index);
-        this._sending = null;
+        this._moving = index;
+        await this.Commands.SendAsync(new PlayerCommand.SetVolume(this.Volume.Scale![(int)index]), Failure);
+        if (this._moving == index)
+            this._moving = null;
     }
 
     /// <summary>
@@ -80,7 +74,7 @@ else if (Volume.Kind == VolumeKind.Incremental)
     /// <summary>
     /// The level shown, in dB
     /// </summary>
-    private string Level => (this._sending is double index ? this.Volume.Scale![(int)index] : this.Volume.Value) is double level
+    private string Level => (this._moving is double index ? this.Volume.Scale![(int)index] : this.Volume.Value) is double level
         ? this.Formats.DbLabel(level)
         : "−∞ dB";
 

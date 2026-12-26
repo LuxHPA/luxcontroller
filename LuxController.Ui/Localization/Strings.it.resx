@@ -27,8 +27,17 @@
   <data name="pages.artist" xml:space="preserve">
     <value>Artista</value>
   </data>
+  <data name="pages.genre" xml:space="preserve">
+    <value>Genere</value>
+  </data>
   <data name="pages.playlist" xml:space="preserve">
     <value>Playlist</value>
+  </data>
+  <data name="list.filter" xml:space="preserve">
+    <value>Filtra</value>
+  </data>
+  <data name="list.dragged" xml:space="preserve">
+    <value>{0} elementi</value>
   </data>
   <data name="shell.home" xml:space="preserve">
     <value>LuxController, vai alla Home</value>
@@ -50,15 +59,6 @@
   </data>
   <data name="player.none" xml:space="preserve">
     <value>Nessun player</value>
-  </data>
-  <data name="settings.automatic" xml:space="preserve">
-    <value>Automatico</value>
-  </data>
-  <data name="settings.address" xml:space="preserve">
-    <value>Indirizzo</value>
-  </data>
-  <data name="settings.port" xml:space="preserve">
-    <value>Porta</value>
   </data>
   <data name="settings.version" xml:space="preserve">
     <value>Versione</value>

@@ -1,0 +1,28 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@* What takes the place of a list that could not be read: why, and the way to read it again *@
+<EmptyState Title="@L["player.browseFailed"]" Error>
+    <ChildContent>@L.Cause(Error)</ChildContent>
+    <Actions><LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="Retry">@L["common.retry"]</LuxButton></Actions>
+</EmptyState>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The failure
+    /// </summary>
+    [Parameter, EditorRequired]
+    public Exception Error { get; set; } = default!;
+
+    /// <summary>
+    /// Reads the list again
+    /// </summary>
+    [Parameter, EditorRequired]
+    public EventCallback Retry { get; set; }
+
+    #endregion
+}

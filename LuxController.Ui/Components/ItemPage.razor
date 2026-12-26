@@ -1,0 +1,39 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@* An artist or a genre in a page of its own, for a link that leads to it *@
+<MusicPage Title="@(_title ?? L["pages." + Kind])">
+    @if (Ref is not null)
+    {
+        <AlbumsDetail List="@(Kind + "s")" Ref="@Ref" TitleChanged="@(title => _title = title)" />
+    }
+</MusicPage>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The name; <see langword="null"/> until it is read
+    /// </summary>
+    private string? _title;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// What it is: <c>artist</c> or <c>genre</c>
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Its reference on the music server
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

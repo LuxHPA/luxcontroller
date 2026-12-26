@@ -4,5 +4,196 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @page "/"
+@inherits SessionComponent
+@using LuxHPA.Api.Client
+@using LuxHPA.Api.Json
+@inject MusicCommands Commands
+@inject MusicItems Items
 
-<MusicPage Title="@L["tabs.home"]" />
+@* The shelves of the music of the player chosen, each with the way to its whole list; those with nothing are left out *@
+<MusicPage Title="@L["tabs.home"]">
+    @if (_shelves.Any(shelf => shelf.Items.Count > 0))
+    {
+        <ScrollArea>
+            <div class="shelves">
+                @foreach (HomeShelf shelf in _shelves.Where(shelf => shelf.Items.Count > 0))
+                {
+                    <Shelf @key="shelf.Section" TItem="MusicItem" Title="@L[LibraryLayout.TextKey(shelf.Section)]" Href="@Href(shelf.Section)" Items="shelf.Items"
+                           Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(drop.Items.Rows.Select(row => shelf.Items[row]).ToList())))">
+                        <ItemCover Item="context" />
+                    </Shelf>
+                }
+            </div>
+        </ScrollArea>
+    }
+    else if (_loading)
+    {
+        <LoadingThread Label="@L["tabs.home"]" />
+    }
+    else if (_error is not null)
+    {
+        <ReadFailure Error="_error" Retry="ReadAsync" />
+    }
+    else if (_source is not null)
+    {
+        <EmptyState Title="@L["player.listEmpty"]" />
+    }
+</MusicPage>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The shelves read
+    /// </summary>
+    private List<HomeShelf> _shelves = [];
+
+    /// <summary>
+    /// The music server and the player the shelves are of; <see langword="null"/> before the first reading
+    /// </summary>
+    private (ControlInfo Info, string Player)? _source;
+
+    /// <summary>
+    /// The shelves are being read
+    /// </summary>
+    private bool _loading;
+
+    /// <summary>
+    /// Why a shelf could not be read; <see langword="null"/> for no failure
+    /// </summary>
+    private Exception? _error;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        this.Commands.PlaylistsChanged -= this.OnPlaylistsChanged;
+        base.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        this.Commands.PlaylistsChanged += this.OnPlaylistsChanged;
+        _ = this.FollowAsync();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        base.OnSessionChanged();
+        _ = this.FollowAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the shelves of a music server that connected, or of another player
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private Task FollowAsync()
+    {
+        if (this.Session.Info is not ControlInfo info || this.Session.MusicPlayerId is not string player || this._source == (info, player))
+            return Task.CompletedTask;
+        this._source = (info, player);
+        return this.ReadAsync();
+    }
+
+    /// <summary>
+    /// Reads the shelves again after a change of the playlists
+    /// </summary>
+    private void OnPlaylistsChanged() => _ = this.ReadAsync();
+
+    /// <summary>
+    /// Reads the shelves all at once; one that fails leaves the others and says so, and those of before stay until the new
+    /// ones are there
+    /// </summary>
+    /// <returns>A task that completes when they are drawn</returns>
+    private async Task ReadAsync()
+    {
+        (ControlInfo Info, string Player) source = this._source!.Value;
+        List<(LibrarySection Section, Task<List<MusicItem>> Items)> readings = LibraryLayout.Shelves(source.Info).Select(section => (section, this.ReadAsync(section, source.Player))).ToList();
+        List<HomeShelf> shelves = new List<HomeShelf>();
+        Exception? failure = null;
+
+        this._loading = true;
+        this.StateHasChanged();
+        foreach ((LibrarySection section, Task<List<MusicItem>> items) in readings)
+        {
+            try
+            {
+                shelves.Add(new HomeShelf(section, await items));
+            }
+            catch (Exception error)
+            {
+                if (!SessionClient.IsUnanswered(error))
+                    throw;
+                failure ??= error;
+            }
+        }
+        if (this._source != source)
+            return;
+        this._shelves = shelves;
+        this._error = failure;
+        this._loading = false;
+        this.StateHasChanged();
+        if (failure is not null && shelves.Any(shelf => shelf.Items.Count > 0))
+            await this.Commands.ReadFailedAsync(failure, this.ReadAsync);
+    }
+
+    /// <summary>
+    /// Reads a shelf
+    /// </summary>
+    /// <param name="section">The shelf</param>
+    /// <param name="player">The id of the player on the music server</param>
+    /// <returns>Its items</returns>
+    private async Task<List<MusicItem>> ReadAsync(LibrarySection section, string player) => section == LibrarySection.Playlists
+        ? (await this.Session.Reader.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, CancellationToken.None)).Items.ConvertAll(this.Items.Of)
+        : (await this.Session.Reader.CollectionAsync(section, player, 0, LibraryLayout.SHELF_SIZE, CancellationToken.None)).Items.ConvertAll(this.Items.Of);
+
+    /// <summary>
+    /// The address of the whole list of a shelf
+    /// </summary>
+    /// <param name="section">The shelf</param>
+    /// <returns>The address</returns>
+    private static string Href(LibrarySection section) => section switch
+    {
+        LibrarySection.RecentlyPlayed => "played",
+        LibrarySection.RecentlyAdded => "added",
+        LibrarySection.FavoriteAlbums => Addresses.FavoriteAlbums,
+        _ => "playlists",
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+
+    #region Nested types
+
+    /// <summary>
+    /// A shelf read
+    /// </summary>
+    /// <param name="Section">What it shows</param>
+    /// <param name="Items">Its items</param>
+    private sealed record HomeShelf(LibrarySection Section, List<MusicItem> Items);
+
+    #endregion
+}

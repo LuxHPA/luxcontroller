@@ -1,0 +1,127 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxHPA.Api.Json
+@inject BrowserSession Session
+@inject MusicItems Items
+
+@* An artist or a genre: its image, its actions and its albums, in the page of its own or beside the list it was chosen in *@
+@if (Session.Info is ControlInfo info)
+{
+    <MusicList Source="@((info, List, Ref))" Read="ReadAsync" Label="@L["player.library.albums"]" Covers HideSubtitles="@(List == "artists")">
+        <Header Context="selection">
+            <DetailHeader Title="@(InPane ? _item!.Title : null)" Images="@Addresses.Images(_item!.ImageKey)" Icon="_item.Icon" Person="_item.Person">
+                <Actions>
+                    @if (selection is not null)
+                    {
+                        @selection
+                    }
+                    else
+                    {
+                        <ChipButton Side="LuxFrame.Wide.FootChip" Icon="LuxIcons.Play" OnClick="@(() => RunAsync(MusicAction.PlayNow))">@L[MusicActions.TextKey(MusicAction.PlayNow)]</ChipButton>
+                        @foreach (MusicAction action in s_shown.Where(_item.Actions.Contains))
+                        {
+                            <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => RunAsync(action))">@L[MusicActions.TextKey(action)]</LuxButton>
+                        }
+                        <MoreMenu Of="@_item.Title"><ItemActions Item="_item" /></MoreMenu>
+                    }
+                </Actions>
+            </DetailHeader>
+        </Header>
+    </MusicList>
+}
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The actions beside the play; the others are in the menu
+    /// </summary>
+    private static readonly MusicAction[] s_shown = [MusicAction.PlayShuffled, MusicAction.PlayNext];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The artist or the genre, which comes with its albums
+    /// </summary>
+    private MusicItem? _item;
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads albums, with whose they are
+    /// </summary>
+    /// <param name="offset">The index of the first album</param>
+    /// <param name="count">The albums at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The albums</returns>
+    private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
+    {
+        Page<Album> albums;
+
+        if (this.List == "artists")
+        {
+            ArtistDetail artist = await this.Session.Reader.LibraryAsync(this.List, this.Ref, offset, count, ApiJsonContext.Tolerant.ArtistDetail, cancellation);
+            this._item = this.Items.Of(artist.Artist);
+            albums = artist.Albums;
+        }
+        else
+        {
+            GenreDetail genre = await this.Session.Reader.LibraryAsync(this.List, this.Ref, offset, count, ApiJsonContext.Tolerant.GenreDetail, cancellation);
+            this._item = this.Items.Of(genre.Genre);
+            albums = genre.Albums;
+        }
+        if (offset == 0)
+            await this.TitleChanged.InvokeAsync(this._item.Title);
+        return MusicItems.Of(albums, this.Items.Of);
+    }
+
+    /// <summary>
+    /// Carries out an action on the artist or on the genre
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <returns>A task that completes when it is done</returns>
+    private Task RunAsync(MusicAction action) => this.Layout.Dialogs.RunAsync(action, this._item!);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The list it is of, as the API names it: <c>artists</c> or <c>genres</c>
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string List { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Its reference on the music server
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Ref { get; set; } = string.Empty;
+
+    /// <summary>
+    /// It is beside a list, whose page has another title
+    /// </summary>
+    [Parameter]
+    public bool InPane { get; set; }
+
+    /// <summary>
+    /// Raised with its name, once it is read
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> TitleChanged { get; set; }
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

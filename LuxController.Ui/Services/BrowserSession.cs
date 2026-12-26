@@ -4,6 +4,7 @@
 using LuxController.Ui.Localization;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.Localization;
 
 namespace LuxController.Ui.Services;
@@ -42,9 +43,9 @@ public sealed class BrowserSession : IDisposable
     private Func<Action, Task> _dispatch = default!;
 
     /// <summary>
-    /// The context of the circuit, with the language and the formats of the browser
+    /// The language and the formats of the browser
     /// </summary>
-    private ExecutionContext _circuit = default!;
+    private BrowserCulture _culture = default!;
 
     /// <summary>
     /// The player watched; <see langword="null"/> for none
@@ -82,7 +83,7 @@ public sealed class BrowserSession : IDisposable
     public void Start(KeptChoices kept, Func<Action, Task> dispatch)
     {
         this._dispatch = dispatch;
-        this._circuit = ExecutionContext.Capture()!;
+        this._culture = new BrowserCulture();
         this.PlayerId = kept.PlayerId;
         this.PlayerName = kept.PlayerName;
         this.PlaylistsOpen = kept.PlaylistsOpen;
@@ -131,7 +132,7 @@ public sealed class BrowserSession : IDisposable
     /// <summary>
     /// Takes a change from the thread it happened on, which knows nothing of the language of the browser
     /// </summary>
-    private void Post() => ExecutionContext.Run(this._circuit, _ => this._dispatch(this.Refresh), null);
+    private void Post() => this._dispatch(() => this._culture.Run(this.Refresh));
 
     /// <summary>
     /// Finds the player chosen on the music server, which can give it another id, and watches it. While LuxDSP does not
@@ -195,6 +196,12 @@ public sealed class BrowserSession : IDisposable
     /// The API of LuxDSP, while the link is open
     /// </summary>
     public MusicClient? Client => this._link.Client;
+
+    /// <summary>
+    /// The API of LuxDSP for a reading, which fails as one LuxDSP did not answer while the link is not open
+    /// </summary>
+    /// <exception cref="HttpRequestException">The link is not open</exception>
+    public MusicClient Reader => this.Client ?? throw new HttpRequestException("The link to LuxDSP is not open");
 
     /// <summary>
     /// The root of LuxDSP, while the link is open

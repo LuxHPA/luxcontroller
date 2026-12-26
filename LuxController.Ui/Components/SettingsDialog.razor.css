@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-.address { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: var(--lux-space-16); margin-block-start: var(--lux-space-16); }
 .rows { margin-block-start: var(--lux-space-16); }
 /* A link as a row of data, on the hairline of those under it. */
 .row { display: flex; align-items: center; justify-content: space-between; min-height: var(--lux-row-1); border-block: 1px solid var(--lux-rule); font: var(--lux-type-body); color: var(--lux-text-1); text-decoration: none; }

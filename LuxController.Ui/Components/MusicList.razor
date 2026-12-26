@@ -1,0 +1,397 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@implements IDisposable
+@using LuxHPA.Api.Client
+@using LuxHPA.Design.Lists
+@using LuxHPA.Design.Web.Player
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject BrowserSession Session
+@inject MusicCommands Commands
+@inject Formats Formats
+@inject MusicItems Items
+
+@* A list of items of any length, covers or rows, with what stands above it, its letters, its selection, and what is said while it is read, when it is empty and when it failed *@
+@if (Header is null)
+{
+    @if (_selection.Count > 1)
+    {
+        @SelectionTools
+    }
+    else
+    {
+        <PageTools>@Tools</PageTools>
+    }
+}
+@if (_error is not null)
+{
+    <ReadFailure Error="_error" Retry="StartAsync" />
+}
+else if (_items is null)
+{
+    <LoadingThread Label="@Label" />
+}
+else if (_items.Total == 0 && Header is null)
+{
+    @Nothing
+}
+else
+{
+    <ScrollArea>
+        <ChildContent>
+            @Header?.Invoke(_selection.Count > 1 ? SelectionTools : null)
+            @if (_items.Total == 0)
+            {
+                @Nothing
+            }
+            else
+            {
+                <MediaList @ref="_list" TItem="MusicItem" ItemsProvider="ReadAsync" Covers="Covers" Label="@Label" FirstChanged="@(first => _first = first)"
+                           Selection="@(Covers ? _selection : null)" SelectionChanged="StateHasChanged" Carried="@(Draggable ? Items.Carry : null)" Dropped="@(drop => Layout.DropAsync(drop, () => ReadAsync(drop.Items)))">
+                    @if (Covers)
+                    {
+                        <ItemCover Item="context.Item" HideSubtitle="HideSubtitles" Format="@(context.Item.Format ?? _formats.GetValueOrDefault(context.Item.Ref))"
+                                   Selected="@_selection.Contains(context.Index)" OnSelect="@(() => _selection.Toggle(context.Index))"
+                                   Selection="@(_selection.Count > 1 && _selection.Contains(context.Index) ? () => ReadAsync(_selection) : null)" />
+                    }
+                    else
+                    {
+                        <MediaRow Href="@RowHref!(context.Item)" Text="@context.Item.Title" Images="@Addresses.Images(context.Item.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="context.Item.Icon" Person="context.Item.Person" Selected="@(context.Item.Ref == Chosen)" />
+                    }
+                </MediaList>
+            }
+        </ChildContent>
+        <Aside>
+            @if (_letters.Count > 0 && _items.Total > 0)
+            {
+                <LetterIndex Letters="_letters" First="_first" Jump="@(index => _list!.ScrollToAsync(index))" />
+            }
+        </Aside>
+    </ScrollArea>
+}
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The list drawn
+    /// </summary>
+    private MediaList<MusicItem>? _list;
+
+    /// <summary>
+    /// The items; <see langword="null"/> until the first ones are read
+    /// </summary>
+    private PagedItems? _items;
+
+    /// <summary>
+    /// Why the first items could not be read; <see langword="null"/> for no failure
+    /// </summary>
+    private Exception? _error;
+
+    /// <summary>
+    /// What the list was read for
+    /// </summary>
+    private object? _source;
+
+    /// <summary>
+    /// Cancels the readings of a list that gives way to another
+    /// </summary>
+    private CancellationTokenSource _reading = new CancellationTokenSource();
+
+    /// <summary>
+    /// Where the letters start; none for a list without them
+    /// </summary>
+    private IReadOnlyList<IndexLetter> _letters = [];
+
+    /// <summary>
+    /// The first item in view
+    /// </summary>
+    private int _first;
+
+    /// <summary>
+    /// The items selected
+    /// </summary>
+    private readonly ListSelection _selection = new ListSelection();
+
+    /// <summary>
+    /// The formats the music server told apart, by album; <see langword="null"/> for one it does not know or that has many
+    /// </summary>
+    private readonly Dictionary<string, string?> _formats = new Dictionary<string, string?>();
+
+    /// <summary>
+    /// The first item, which says what can be done with all of them
+    /// </summary>
+    private MusicItem? _sample;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc/>
+    public void Dispose() => this._reading.Cancel();
+
+    /// <summary>
+    /// Reads the items again; the list stays where it is
+    /// </summary>
+    /// <returns>A task that completes when they are drawn, or the failure is</returns>
+    public async Task ReloadAsync()
+    {
+        this._selection.Clear();
+        await this.LoadAsync();
+        if (this._list is not null && this._items?.Total > 0)
+            await this._list.RefreshAsync();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task OnParametersSetAsync() => Equals(this.Source, this._source) ? Task.CompletedTask : this.StartAsync();
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the list from its start, in place of the one drawn
+    /// </summary>
+    /// <returns>A task that completes when the first items are drawn, or the failure is</returns>
+    private Task StartAsync()
+    {
+        this._source = this.Source;
+        this._items = null;
+        this._error = null;
+        this._letters = [];
+        this._first = 0;
+        this._selection.Clear();
+        this._formats.Clear();
+        return this.LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads the first items and the letters
+    /// </summary>
+    /// <returns>A task that completes when they are drawn, or the failure is</returns>
+    private async Task LoadAsync()
+    {
+        PagedItems items = new PagedItems(this.Read);
+
+        this._reading.Cancel();
+        this._reading = new CancellationTokenSource();
+        CancellationToken cancellation = this._reading.Token;
+        Task<List<IndexLetter>> letters = this.Index is null ? Task.FromResult<List<IndexLetter>>([]) : this.ReadLettersAsync(this.Index, cancellation);
+        try
+        {
+            List<MusicItem> first = await items.ReadAsync(0, 1, cancellation);
+
+            this._letters = await letters;
+            if (cancellation.IsCancellationRequested)
+                return;
+            this._sample = first.FirstOrDefault();
+            this._items = items;
+            this._error = null;
+        }
+        catch (Exception error)
+        {
+            if (cancellation.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (!SessionClient.IsUnanswered(error))
+                throw;
+            if (!cancellation.IsCancellationRequested)
+                this._error = error;
+        }
+        this.StateHasChanged();
+    }
+
+    /// <summary>
+    /// Reads where the letters start; a list goes without them when they cannot be read
+    /// </summary>
+    /// <param name="index">Reads them</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The letters</returns>
+    private async Task<List<IndexLetter>> ReadLettersAsync(Func<CancellationToken, Task<List<IndexLetter>>> index, CancellationToken cancellation)
+    {
+        try
+        {
+            return await index(cancellation);
+        }
+        catch (Exception error) when (SessionClient.IsUnanswered(error) || cancellation.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Reads the part of the list in view. A reading that fails says so and waits for the retry, while the part stays
+    /// empty; scrolling elsewhere leaves it
+    /// </summary>
+    /// <param name="request">The part</param>
+    /// <returns>Its items, and how many the list has</returns>
+    private async ValueTask<ItemsProviderResult<MusicItem>> ReadAsync(ItemsProviderRequest request)
+    {
+        PagedItems items = this._items!;
+
+        while (true)
+        {
+            try
+            {
+                List<MusicItem> read = await items.ReadAsync(request.StartIndex, request.Count, request.CancellationToken);
+
+                _ = this.ReadFormatsAsync(read, this._reading.Token);
+                return new ItemsProviderResult<MusicItem>(read, items.Total);
+            }
+            catch (Exception error)
+            {
+                if (request.CancellationToken.IsCancellationRequested || !SessionClient.IsUnanswered(error))
+                    throw;
+                TaskCompletionSource retry = new TaskCompletionSource();
+                await this.Commands.ReadFailedAsync(error, () =>
+                {
+                    retry.TrySetResult();
+                    return Task.CompletedTask;
+                });
+                await retry.Task.WaitAsync(request.CancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads the items at the places of a selection
+    /// </summary>
+    /// <param name="selection">The places</param>
+    /// <returns>The items, in the order of the list</returns>
+    private async Task<List<MusicItem>> ReadAsync(ListSelection selection)
+    {
+        List<MusicItem> items = new List<MusicItem>();
+
+        foreach (RowRange range in selection.Ranges.ToList())
+            items.AddRange(await this._items!.ReadAsync(range.First, range.Count, CancellationToken.None));
+        return items;
+    }
+
+    /// <summary>
+    /// Reads the formats the music server tells apart; the albums go without them when they cannot be read
+    /// </summary>
+    /// <param name="albums">The albums in view</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>A task that completes when the formats are drawn</returns>
+    private async Task ReadFormatsAsync(List<MusicItem> albums, CancellationToken cancellation)
+    {
+        List<string> lacking = albums.Where(album => album.LacksFormat && this._formats.TryAdd(album.Ref, null)).Select(album => album.Ref).Distinct().ToList();
+
+        if (lacking.Count == 0)
+            return;
+        try
+        {
+            foreach (AlbumFormat album in await this.Session.Reader.AlbumFormatsAsync(lacking, cancellation))
+                this._formats[album.Ref] = this.Formats.AlbumLabel(album);
+        }
+        catch (Exception error) when (SessionClient.IsUnanswered(error) || cancellation.IsCancellationRequested)
+        {
+            lacking.ForEach(album => this._formats.Remove(album));
+        }
+        if (!cancellation.IsCancellationRequested)
+            this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The actions on the items selected
+    /// </summary>
+    private RenderFragment SelectionTools => @<SelectionBar Selection="_selection" SelectionChanged="StateHasChanged">
+        @foreach (MusicAction action in _sample!.Actions.Where(MusicActions.TakesMany))
+        {
+            <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => Layout.Dialogs.RunAsync(action, () => ReadAsync(_selection)))">@L[MusicActions.TextKey(action)]</LuxButton>
+        }
+    </SelectionBar>;
+
+    /// <summary>
+    /// What is said of a list without items
+    /// </summary>
+    private RenderFragment Nothing => @<EmptyState Title="@L[Filtered ? "player.searchEmpty" : "player.listEmpty"]" />;
+
+    /// <summary>
+    /// The items can be dropped on the playlists as well as on the queue
+    /// </summary>
+    private bool Draggable => this._sample?.Actions.Contains(MusicAction.AddToPlaylist) == true;
+
+    /// <summary>
+    /// What the list is read for, as its order and its filter: another one starts another reading
+    /// </summary>
+    [Parameter, EditorRequired]
+    public object Source { get; set; } = default!;
+
+    /// <summary>
+    /// Reads items from an offset, at most as many as asked
+    /// </summary>
+    [Parameter, EditorRequired]
+    public Func<int, int, CancellationToken, Task<Page<MusicItem>>> Read { get; set; } = default!;
+
+    /// <summary>
+    /// Reads where the letters start; a list without them has none
+    /// </summary>
+    [Parameter]
+    public Func<CancellationToken, Task<List<IndexLetter>>>? Index { get; set; }
+
+    /// <summary>
+    /// The name of the list
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The list has only the items with the text of a filter
+    /// </summary>
+    [Parameter]
+    public bool Filtered { get; set; }
+
+    /// <summary>
+    /// The items are covers, rather than rows
+    /// </summary>
+    [Parameter]
+    public bool Covers { get; set; }
+
+    /// <summary>
+    /// The covers have no line under the title but the format, where the page already says it
+    /// </summary>
+    [Parameter]
+    public bool HideSubtitles { get; set; }
+
+    /// <summary>
+    /// The address a row opens
+    /// </summary>
+    [Parameter]
+    public Func<MusicItem, string>? RowHref { get; set; }
+
+    /// <summary>
+    /// The reference of the row whose detail is beside the list
+    /// </summary>
+    [Parameter]
+    public string? Chosen { get; set; }
+
+    /// <summary>
+    /// What stands above a list without a head, in the row that gives way to the actions on the items selected
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    /// <summary>
+    /// The head of the list, which scrolls with it; it takes the actions on the items selected, while there are
+    /// </summary>
+    [Parameter]
+    public RenderFragment<RenderFragment?>? Header { get; set; }
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

@@ -1,0 +1,21 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/artist/{*Ref}"
+
+@* An artist, for a link that leads to it *@
+<ItemPage Kind="artist" Ref="@Ref" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The reference of the artist on the music server
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

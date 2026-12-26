@@ -11,9 +11,14 @@ export function keep(name, value) {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=strict`;
 }
 
-/** Opens the list of the players in the bar of the track. */
-export function openPlayers() {
-  document.querySelector('.player-button [aria-haspopup="menu"]').click();
+/** The order kept for a list of the library; null before the first choice. */
+export function order(list) {
+  return localStorage.getItem(`librarySort.${list}`);
+}
+
+/** Keeps an order for a list of the library. */
+export function keepOrder(list, name) {
+  localStorage.setItem(`librarySort.${list}`, name);
 }
 
 /** Puts the cursor after the text of the search field. */

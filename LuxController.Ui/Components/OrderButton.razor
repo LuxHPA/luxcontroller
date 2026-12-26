@@ -1,0 +1,63 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@* The order of a list of the library: the one in force, which opens those the music server offers *@
+<LuxButton Id="@_id" Appearance="LuxButtonAppearance.Plain" IconStart="LuxIcons.Sort" aria-label="@($"{L["music.sort"]}: {Text(Order)}")" aria-haspopup="menu" aria-expanded="false">@Text(Order)</LuxButton>
+<LuxMenu Anchor="@_id">
+    @foreach (LibrarySort sort in Offered)
+    {
+        <LuxMenuItem @key="sort" Checked="@(sort == Order)" OnClick="@(() => OrderChanged.InvokeAsync(sort))">@Text(sort)</LuxMenuItem>
+    }
+</LuxMenu>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The id of the button, which anchors the menu
+    /// </summary>
+    private readonly string _id = LuxId.New();
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The name of an order
+    /// </summary>
+    /// <param name="sort">The order</param>
+    /// <returns>The text</returns>
+    private string Text(LibrarySort sort) => this.L[LibraryTools.TextKey(this.List, sort)];
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The list, as the API names it
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string List { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The orders the music server offers
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<LibrarySort> Offered { get; set; } = [];
+
+    /// <summary>
+    /// The order in force
+    /// </summary>
+    [Parameter, EditorRequired]
+    public LibrarySort Order { get; set; }
+
+    /// <summary>
+    /// Raised with the order chosen
+    /// </summary>
+    [Parameter]
+    public EventCallback<LibrarySort> OrderChanged { get; set; }
+
+    #endregion
+}

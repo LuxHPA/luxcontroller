@@ -4,6 +4,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @using LuxHPA.Api.Client
+@using LuxHPA.Design.Web.Player
+@using System.Globalization
 @inject ILuxDspLink Link
 @inject Toasts Toasts
 
@@ -11,21 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <LuxDialog @ref="_dialog" Title="@L["settings.title"]" Width="520">
     <HeaderContent><CloseButton OnClick="@(() => _dialog!.HideAsync())" /></HeaderContent>
     <ChildContent>
-        <Yard TOption="bool"
-              TValue="bool"
-              Label="LuxDSP"
-              Items="s_choices"
-              OptionText="@(automatic => L[automatic ? "settings.automatic" : "settings.address"])"
-              @bind-Value="_automatic" />
-        @if (!_automatic)
-        {
-            <div class="address">
-                <LuxTextInput Label="@L["settings.address"]" Mono Immediate AutoComplete="off" spellcheck="false"
-                              @bind-Value="_host" Invalid="@(!string.IsNullOrWhiteSpace(_host) && LuxDspAddress.ReadHost(_host) is null)" />
-                <LuxTextInput Label="@L["settings.port"]" Mono Immediate AutoComplete="off" inputmode="numeric"
-                              @bind-Value="_port" Invalid="@(LuxDspAddress.ReadPort(_port) is null)" />
-            </div>
-        }
+        <LuxDspField Label="LuxDSP" @bind-Value="_choice" />
         <div class="rows">
             <a class="row" href="@WebPages.SUPPORT" target="_blank" rel="noopener">@L["settings.support"]<LuxIcon Icon="LuxIcons.OpensOutside" /></a>
             <dl class="data-rows"><KeyValue Key="@L["settings.version"]" Mono>@s_version</KeyValue></dl>
@@ -33,17 +21,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </ChildContent>
     <Actions>
         <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
-        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(Chosen == Link.Chosen || (!_automatic && Chosen is null))" OnClick="SaveAsync">@L["common.save"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(!_choice.Valid || _choice.Address?.Root == Link.Chosen)" OnClick="SaveAsync">@L["common.save"]</LuxButton>
     </Actions>
 </LuxDialog>
 
 @code {
     #region Static fields
-
-    /// <summary>
-    /// The choices of LuxDSP: the one found on the network, then an address
-    /// </summary>
-    private static readonly bool[] s_choices = [true, false];
 
     /// <summary>
     /// The version of LuxController
@@ -60,19 +43,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private LuxDialog? _dialog;
 
     /// <summary>
-    /// LuxDSP is the one found on the network
+    /// The LuxDSP to use, as the form holds it
     /// </summary>
-    private bool _automatic;
-
-    /// <summary>
-    /// The host of LuxDSP as typed
-    /// </summary>
-    private string? _host;
-
-    /// <summary>
-    /// The port of LuxDSP as typed
-    /// </summary>
-    private string? _port;
+    private LuxDspChoice _choice = LuxDspChoice.Of(null);
 
     #endregion
 
@@ -86,9 +59,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     {
         Uri? chosen = this.Link.Chosen;
 
-        this._automatic = chosen is null;
-        this._host = chosen?.IdnHost;
-        this._port = (chosen?.Port ?? LuxDspAddress.DefaultPort).ToString();
+        this._choice = LuxDspChoice.Of(chosen is null ? null : LuxDspAddress.Create(chosen.IdnHost, chosen.Port.ToString(CultureInfo.InvariantCulture)));
         this.StateHasChanged();
         return this._dialog!.ShowAsync();
     }
@@ -105,7 +76,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     {
         try
         {
-            this.Link.Choose(this.Chosen);
+            this.Link.Choose(this._choice.Address?.Root);
         }
         catch (Exception error)
         {
@@ -116,15 +87,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         }
         await this._dialog!.HideAsync();
     }
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// The root of LuxDSP as typed; <see langword="null"/> for the one found on the network, and for an address not valid
-    /// </summary>
-    private Uri? Chosen => this._automatic ? null : LuxDspAddress.Create(this._host, this._port)?.Root;
 
     #endregion
 }

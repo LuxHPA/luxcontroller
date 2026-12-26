@@ -1,0 +1,236 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxHPA.Api.Client
+@inject BrowserSession Session
+@inject MusicCommands Commands
+@inject Formats Formats
+@inject NavigationManager Navigation
+
+@* Carries out the actions of the items; those that ask something first do it in a dialog *@
+<PlaylistPicker @ref="_picker" Create="CreatePlaylistAsync" />
+
+<ConfirmDialog @ref="_nameDialog" Title="@_nameTitle" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_nameConfirm" ConfirmDisabled="@string.IsNullOrWhiteSpace(_name)" Loading="_running" Confirmed="NameAsync">
+    <LuxTextInput Label="@L["player.name"]" AutoComplete="off" Autofocus Immediate @bind-Value="_name" @onkeydown="@(key => key.Key == "Enter" ? NameAsync() : Task.CompletedTask)" />
+</ConfirmDialog>
+
+<ConfirmDialog @ref="_deleteDialog" Title="@L["player.deletePlaylistTitle", _playlist?.Name ?? string.Empty]" Text="@L["player.deletePlaylistText", Session.Info?.MusicServerName ?? string.Empty]"
+               CancelLabel="@L["common.cancel"]" ConfirmLabel="@L["player.deletePlaylist"]" Danger Loading="_running" Confirmed="DeleteAsync" />
+
+<LuxDialog @ref="_infoDialog" Title="@_infoTitle" Width="520">
+    <HeaderContent><CloseButton OnClick="@(() => _infoDialog!.HideAsync())" /></HeaderContent>
+    <ChildContent>
+        <dl class="data-rows">
+            @foreach (AlbumFact fact in _info)
+            {
+                <KeyValue Key="@fact.Label" Mono="fact.Technical">@fact.Value</KeyValue>
+            }
+        </dl>
+    </ChildContent>
+</LuxDialog>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The playlists items are added to
+    /// </summary>
+    private PlaylistPicker? _picker;
+
+    /// <summary>
+    /// Asks the name of a playlist
+    /// </summary>
+    private ConfirmDialog? _nameDialog;
+
+    /// <summary>
+    /// Confirms the end of a playlist
+    /// </summary>
+    private ConfirmDialog? _deleteDialog;
+
+    /// <summary>
+    /// The information of an album
+    /// </summary>
+    private LuxDialog? _infoDialog;
+
+    /// <summary>
+    /// The title of <see cref="_nameDialog"/>
+    /// </summary>
+    private string _nameTitle = string.Empty;
+
+    /// <summary>
+    /// The label that confirms the name
+    /// </summary>
+    private string _nameConfirm = string.Empty;
+
+    /// <summary>
+    /// The name typed
+    /// </summary>
+    private string? _name;
+
+    /// <summary>
+    /// What is done with the name, and whether it was
+    /// </summary>
+    private Func<string, Task<bool>> _named = default!;
+
+    /// <summary>
+    /// The playlist to delete
+    /// </summary>
+    private Playlist? _playlist;
+
+    /// <summary>
+    /// The music server is doing what a dialog confirmed
+    /// </summary>
+    private bool _running;
+
+    /// <summary>
+    /// The title of the album of <see cref="_infoDialog"/>
+    /// </summary>
+    private string _infoTitle = string.Empty;
+
+    /// <summary>
+    /// The information of the album
+    /// </summary>
+    private List<AlbumFact> _info = [];
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Carries out an action on one item, or opens the dialog that asks what it needs
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <param name="item">The item</param>
+    /// <returns>A task that completes when the action is done, or its dialog is open</returns>
+    public Task RunAsync(MusicAction action, MusicItem item) => this.RunAsync(action, () => Task.FromResult<List<MusicItem>>([item]));
+
+    /// <summary>
+    /// Carries out an action, or opens the dialog that asks what it needs
+    /// </summary>
+    /// <param name="action">The action</param>
+    /// <param name="read">Reads the items, one at least, in their order: those selected in a long list can be still to read</param>
+    /// <returns>A task that completes when the action is done, or its dialog is open</returns>
+    public async Task RunAsync(MusicAction action, Func<Task<List<MusicItem>>> read)
+    {
+        List<MusicItem> items = [];
+
+        if (!await this.Commands.RunAsync("player.browseFailed", async _ => items = await read()))
+            return;
+        if (MusicActions.Plays(action) is ItemAction played)
+        {
+            await this.Commands.PlayAsync(items, played);
+            return;
+        }
+        switch (action)
+        {
+            case MusicAction.AddToPlaylist:
+                await this._picker!.ShowAsync(items);
+                break;
+            case MusicAction.GoToArtist:
+                Album album = items[0].Album!;
+                this.Navigation.NavigateTo(album.ArtistRef is string artist ? Addresses.Artist(artist) : Addresses.Search(album.Artist ?? album.Title));
+                break;
+            case MusicAction.Info:
+                await this.ShowInfoAsync(items[0]);
+                break;
+            case MusicAction.Rename:
+                Playlist playlist = items[0].Playlist!;
+                await this.AskNameAsync(this.L["player.renamePlaylistTitle"], this.L["player.renamePlaylist"], playlist.Name, name => this.Commands.EditPlaylistAsync(playlist, new PlaylistEdit.Rename(name)));
+                break;
+            case MusicAction.Delete:
+                this._playlist = items[0].Playlist;
+                this.StateHasChanged();
+                await this._deleteDialog!.ShowAsync();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(action), action, null);
+        }
+    }
+
+    /// <summary>
+    /// Asks the name of a new empty playlist, and creates it
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    public Task CreatePlaylistAsync() =>
+        this.CreatePlaylistAsync(_ => Task.FromResult(true));
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Asks the name of a new playlist, creates it and goes on with it
+    /// </summary>
+    /// <param name="created">What is done with the playlist; the dialog stays open when it was not done</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task CreatePlaylistAsync(Func<Playlist, Task<bool>> created) =>
+        this.AskNameAsync(this.L["player.newPlaylist"], this.L["player.createPlaylist"], string.Empty, async name => await this.Commands.CreatePlaylistAsync(name) is Playlist playlist && await created(playlist));
+
+    /// <summary>
+    /// Asks the name of a playlist
+    /// </summary>
+    /// <param name="title">The title of the dialog</param>
+    /// <param name="confirm">The label that confirms</param>
+    /// <param name="name">The name to start from</param>
+    /// <param name="named">What is done with the name; the dialog stays open when it was not done</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task AskNameAsync(string title, string confirm, string name, Func<string, Task<bool>> named)
+    {
+        this._nameTitle = title;
+        this._nameConfirm = confirm;
+        this._name = name;
+        this._named = named;
+        this.StateHasChanged();
+        return this._nameDialog!.ShowAsync();
+    }
+
+    /// <summary>
+    /// Goes on with the name typed
+    /// </summary>
+    /// <returns>A task that completes when the dialog is closed or the failure is shown</returns>
+    private Task NameAsync() => string.IsNullOrWhiteSpace(this._name) ? Task.CompletedTask : this.FinishAsync(this._nameDialog!, () => this._named(this._name.Trim()));
+
+    /// <summary>
+    /// Deletes the playlist
+    /// </summary>
+    /// <returns>A task that completes when the dialog is closed or the failure is shown</returns>
+    private Task DeleteAsync() => this.FinishAsync(this._deleteDialog!, () => this.Commands.EditPlaylistAsync(this._playlist!, new PlaylistEdit.Delete()));
+
+    /// <summary>
+    /// Does what a dialog confirmed, and closes it
+    /// </summary>
+    /// <param name="dialog">The dialog</param>
+    /// <param name="work">What it confirmed, and whether it was done</param>
+    /// <returns>A task that completes when the dialog is closed or the failure is shown</returns>
+    private async Task FinishAsync(ConfirmDialog dialog, Func<Task<bool>> work)
+    {
+        if (this._running)
+            return;
+        this._running = true;
+        bool done = await work();
+        this._running = false;
+        if (done)
+            await dialog.HideAsync();
+    }
+
+    /// <summary>
+    /// Reads the information of an album and shows it
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <returns>A task that completes when the dialog is open or the failure is shown</returns>
+    private async Task ShowInfoAsync(MusicItem album)
+    {
+        AlbumInfo? info = null;
+
+        if (!await this.Commands.RunAsync("player.browseFailed", async client => info = await client.AlbumInfoAsync(album.Ref, CancellationToken.None)))
+            return;
+        this._infoTitle = album.Title;
+        this._info = AlbumFact.Of(info!, this.Formats, this.L);
+        this.StateHasChanged();
+        await this._infoDialog!.ShowAsync();
+    }
+
+    #endregion
+}

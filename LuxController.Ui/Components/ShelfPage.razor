@@ -1,0 +1,34 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject BrowserSession Session
+@inject MusicItems Items
+
+@* The whole of a shelf of albums of Home *@
+<MusicPage Title="@Title">
+    @if (Session.Info is ControlInfo info && Session.MusicPlayerId is string player)
+    {
+        <MusicList Source="@((info, Section, player))" Label="@Title" Covers
+                   Read="@(async (offset, count, cancellation) => MusicItems.Of(await Session.Reader.CollectionAsync(Section, player, offset, count, cancellation), Items.Of))" />
+    }
+</MusicPage>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The shelf
+    /// </summary>
+    [Parameter, EditorRequired]
+    public LibrarySection Section { get; set; }
+
+    #endregion
+}
