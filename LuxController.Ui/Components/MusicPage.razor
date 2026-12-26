@@ -8,11 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject NavigationManager Navigation
 
 @* A page of music: its title, unless what it shows says it, and the search field, over its content or over what is in its way *@
-@if (HideTitle)
-{
-    <PageTitle>@Title · @Brand.Name</PageTitle>
-}
-<PageHeader Title="@(HideTitle ? string.Empty : Title)" DocumentTitle="@(HideTitle ? null : Title)" TitleField="@(HideTitle ? HiddenTitle : null)">
+<PageHeader Title="@Title" DocumentTitle="@Title" HideTitle="@HideTitle">
     <Actions>
         <SearchField Placeholder="@L["player.search"]" Value="@(Text ?? string.Empty)" ValueChanged="Search" Disabled="@(!Session.Linked)" />
     </Actions>
@@ -59,11 +55,6 @@ else
     #region Properties
 
     /// <summary>
-    /// The title for assistive technologies alone
-    /// </summary>
-    private RenderFragment HiddenTitle => @<h1 class="visually-hidden">@Title</h1>;
-
-    /// <summary>
     /// The title
     /// </summary>
     [Parameter, EditorRequired]
@@ -74,12 +65,6 @@ else
     /// </summary>
     [Parameter]
     public bool HideTitle { get; set; }
-
-    /// <summary>
-    /// The product the page belongs to
-    /// </summary>
-    [CascadingParameter]
-    public PageBrand Brand { get; set; } = default!;
 
     /// <summary>
     /// The content

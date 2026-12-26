@@ -10,13 +10,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject Formats Formats
 
 @* The queue of the player beside its cover: how long it is, what saves and clears it, and its items, which are played, moved and removed where the music server edits them *@
-<SidePanel Title="@L["player.queueTitle"]" Facts="@Queue?.Label(Formats, L)">
+<SidePanel Title="@L["player.queueTitle"]" Facts="@Queue?.Label(Formats, L)" Selection="@_tools">
     <Actions>
-        @if (_tools is not null)
-        {
-            <div class="queue-tools">@_tools</div>
-        }
-        else if (Session.Info is ControlInfo info)
+        @if (Session.Info is ControlInfo info)
         {
             <LuxButton Appearance="LuxButtonAppearance.GhostSmall" Disabled="@(Session.Reconnecting || Queue is not { Count: > 0 })" OnClick="Layout.Dialogs.SaveQueueAsync">@L["player.saveQueue"]</LuxButton>
             @if (info.EditableQueue)

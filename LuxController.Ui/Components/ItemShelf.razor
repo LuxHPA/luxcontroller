@@ -5,9 +5,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @inject MusicItems Items
 
-@* A shelf of items, each with its play and its menu, dragged on a playlist or on the bar of the track *@
-<Shelf TItem="MusicItem" Title="@Title" Href="@Href" Items="Shown" Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(drop.Items.Rows.Select(row => Shown[row]).ToList())))">
-    <ItemCover Item="context" />
+@* A shelf of items, each a cover with its play and its menu, or a card with its name beside the image and its menu, dragged on a playlist or on the bar of the track *@
+<Shelf TItem="MusicItem" Title="@Title" Href="@Href" Items="Shown" Cards="Cards" Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(drop.Items.Rows.Select(row => Shown[row]).ToList())))">
+    @if (Cards)
+    {
+        <MediaRow Card Href="@(context.Href!)" Text="@context.Title" Images="@Addresses.Images(context.ImageKey, LuxSizes.CardMediaImageDesktop)" Icon="context.Icon" Person="context.Person">
+            <Menu><ItemActions Item="context" /></Menu>
+        </MediaRow>
+    }
+    else
+    {
+        <ItemCover Item="context" />
+    }
 </Shelf>
 
 @code {
@@ -30,6 +39,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<MusicItem> Shown { get; set; } = [];
+
+    /// <summary>
+    /// The items are cards, for those a name tells
+    /// </summary>
+    [Parameter]
+    public bool Cards { get; set; }
 
     /// <summary>
     /// The layout, which carries the actions out

@@ -28,7 +28,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     else
     {
         <ShelfScroll>
-            @Group("artists", Content.Artists.ConvertAll(Items.Of))
+            @Group("artists", Content.Artists.ConvertAll(Items.Of), cards: true)
             @Group("albums", Content.Albums.ConvertAll(Items.Of))
             @if (Content.Tracks.Count > 0)
             {
@@ -59,15 +59,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Private methods
 
     /// <summary>
-    /// A group of covers
+    /// A group of covers, or of cards
     /// </summary>
     /// <param name="group">The group, as the API names the lists of the library</param>
     /// <param name="items">What it has</param>
+    /// <param name="cards">Whether they are cards</param>
     /// <returns>The shelf; nothing without items</returns>
-    private RenderFragment Group(string group, List<MusicItem> items) => @<text>
+    private RenderFragment Group(string group, List<MusicItem> items, bool cards = false) => @<text>
         @if (items.Count > 0)
         {
-            <ItemShelf @key="group" Title="@L["player.library." + group]" Href="@Addresses.SearchGroup(group, Searched!)" Shown="items" />
+            <ItemShelf @key="group" Title="@L["player.library." + group]" Href="@Addresses.SearchGroup(group, Searched!)" Shown="items" Cards="cards" />
         }
     </text>;
 
