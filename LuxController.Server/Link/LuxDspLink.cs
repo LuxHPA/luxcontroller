@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxController.Server.Configuration;
+using LuxController.Ui.Services;
 using LuxHPA.Api.Client;
 using LuxHPA.Protocol.Discovery;
 using LuxHPA.Web.Hosting;
@@ -13,7 +14,7 @@ namespace LuxController.Server.Link;
 /// one there. It tries until the session opens; from then on the client and the live connections come back by themselves,
 /// and the link looks for a LuxDSP found on the network again when it no longer answers at its address
 /// </summary>
-public sealed class LuxDspLink : BackgroundService
+public sealed class LuxDspLink : BackgroundService, ILuxDspLink
 {
     #region Static fields
 
@@ -85,10 +86,7 @@ public sealed class LuxDspLink : BackgroundService
 
     #region Public methods
 
-    /// <summary>
-    /// Keeps the address of LuxDSP in the settings and links to it
-    /// </summary>
-    /// <param name="address">The root of LuxDSP, or <see langword="null"/> for the one found on the network</param>
+    /// <inheritdoc/>
     public void Choose(Uri? address)
     {
         LinkSettings chosen = new LinkSettings(address);
@@ -254,18 +252,23 @@ public sealed class LuxDspLink : BackgroundService
     /// </summary>
     public LinkStatus Current { get; private set; } = new LinkStatus(LinkState.Connecting);
 
-    /// <summary>
-    /// The address of the settings, or <see langword="null"/> for the LuxDSP found on the network
-    /// </summary>
+    /// <inheritdoc/>
     public Uri? Chosen => this._settings.LuxDsp;
+
+    /// <inheritdoc/>
+    LinkState ILuxDspLink.State => this.Current.State;
+
+    /// <inheritdoc/>
+    MusicClient? ILuxDspLink.Client => this.Current.Client;
+
+    /// <inheritdoc/>
+    Uri? ILuxDspLink.Address => this.Current.Client?.Address;
 
     #endregion
 
     #region Events
 
-    /// <summary>
-    /// <see cref="Current"/> changed. On the thread of the link
-    /// </summary>
+    /// <inheritdoc/>
     public event Action? Changed;
 
     #endregion

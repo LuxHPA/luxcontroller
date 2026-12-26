@@ -1,0 +1,131 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@using LuxHPA.Api.Client
+@using LuxHPA.Api.Json
+
+@* The playlists in the navigation: the entry of their page, and each of them under it while it is open, read again each time it opens *@
+<NavBranch Href="playlists" Label="@L["pages.playlists"]" ListLabel="@L["navigation.playlists"]" Icon="LuxIcons.Playlist" Disabled="@(!Session.Linked)"
+           Open="Session.PlaylistsOpen" OpenChanged="OpenAsync">
+    @if (_failed)
+    {
+        <div class="list-note" role="alert">
+            <span>@L["lists.failed"]</span>
+            <LuxButton Appearance="LuxButtonAppearance.Plain" OnClick="ReadAsync">@L["retry"]</LuxButton>
+        </div>
+    }
+    else if (_playlists is { Count: 0 })
+    {
+        <div class="list-note">@L["lists.empty"]</div>
+    }
+    else if (_playlists is not null)
+    {
+        @foreach (Playlist playlist in _playlists)
+        {
+            <NavItem @key="playlist.Ref" Href="@Addresses.Playlist(playlist.Ref)" Match="NavLinkMatch.All" Label="@playlist.Name" />
+        }
+    }
+</NavBranch>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The playlists of a reading, as many as LuxDSP gives at once
+    /// </summary>
+    private const int ReadingSize = 200;
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The playlists; <see langword="null"/> before the first reading
+    /// </summary>
+    private List<Playlist>? _playlists;
+
+    /// <summary>
+    /// The music server the playlists were read from, or are being read
+    /// </summary>
+    private ControlInfo? _source;
+
+    /// <summary>
+    /// The last reading failed
+    /// </summary>
+    private bool _failed;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task OnInitializedAsync() => this.FollowAsync();
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        base.OnSessionChanged();
+        _ = this.FollowAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Opens or closes the list
+    /// </summary>
+    /// <param name="open">Whether it is open</param>
+    /// <returns>A task that completes when the playlists are read and the browser keeps the choice</returns>
+    private async Task OpenAsync(bool open)
+    {
+        this._source = null;
+        await Task.WhenAll(this.Session.OpenPlaylistsAsync(open), this.FollowAsync());
+    }
+
+    /// <summary>
+    /// Reads the playlists of a music server that connected, while the list is open
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private Task FollowAsync()
+    {
+        if (!this.Session.PlaylistsOpen || this.Session.Info is null || this.Session.Info == this._source)
+            return Task.CompletedTask;
+        this._source = this.Session.Info;
+        return this.ReadAsync();
+    }
+
+    /// <summary>
+    /// Reads the playlists; those of before stay until the new ones are there
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private async Task ReadAsync()
+    {
+        List<Playlist> read = [];
+        Page<Playlist> page;
+
+        this._failed = false;
+        try
+        {
+            do
+            {
+                page = await this.Session.Client!.LibraryAsync("playlists", null, read.Count, ReadingSize, ApiJsonContext.Tolerant.PagePlaylist, CancellationToken.None);
+                read.AddRange(page.Items);
+            }
+            while (page.Items.Count > 0 && read.Count < page.Total);
+            this._playlists = read;
+        }
+        catch (Exception error)
+        {
+            if (!SessionClient.IsUnanswered(error))
+                throw;
+            this._failed = true;
+        }
+        this.StateHasChanged();
+    }
+
+    #endregion
+}

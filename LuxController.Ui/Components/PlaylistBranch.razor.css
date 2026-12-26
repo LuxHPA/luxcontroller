@@ -1,0 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* What stands in place of the playlists, level with their names; the button goes under a text that leaves it no room, and the padding holds the area it answers in. */
+.list-note { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--lux-space-16); min-height: var(--lux-nav-nested); padding: var(--lux-space-4) 0 var(--lux-space-4) 26px; font: var(--lux-type-secondary); color: var(--lux-text-2); }

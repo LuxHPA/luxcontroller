@@ -14,8 +14,8 @@ using System.Collections.Concurrent;
 namespace LuxController.Server.Tests;
 
 /// <summary>
-/// The part of LuxDSP LuxController uses, on the loopback interface: the sessions, the images and the players of the
-/// live hub. A server started again on the same address knows none of the sessions of the one before
+/// The part of LuxDSP LuxController uses, on the loopback interface: the sessions, the images, the music server and its
+/// players. A server started again on the same address knows none of the sessions of the one before
 /// </summary>
 internal sealed class FakeLuxDsp : IAsyncDisposable
 {
@@ -75,6 +75,8 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
                 ? Results.StatusCode(StatusCodes.Status304NotModified)
                 : Results.Text($"{key} {size}", "image/png");
         });
+        this._app.MapGet("/api/player", () => Results.Json(
+            new ControlInfo("Music", ControlState.Connected, false, true, false, Services: true), ApiJsonContext.Relaxed.ControlInfo));
         this._app.MapHub<PlayersHub>("/hubs/live");
     }
 
@@ -100,7 +102,26 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// <param name="playerId">The player</param>
     /// <param name="state">What it does</param>
     public Task SendAsync(string playerId, PlayState state) =>
-        this._app.Services.GetRequiredService<IHubContext<PlayersHub>>().Clients.All.SendAsync("Player", Snapshot(playerId, state), ++this.Revision);
+        this.TellAsync("Player", Told(playerId, state));
+
+    /// <summary>
+    /// Sends the state of the music server to every connection
+    /// </summary>
+    /// <param name="state">The state</param>
+    public Task SendControlAsync(ControlState state) => this.TellAsync("Changed", ControlPlane(state));
+
+    /// <summary>
+    /// Sends the players of the music server to every connection
+    /// </summary>
+    /// <param name="players">The players</param>
+    public Task SendPlayersAsync(params PlayerEntry[] players) => this.TellAsync("Players", players.ToList());
+
+    /// <summary>
+    /// The one player of LuxDSP
+    /// </summary>
+    /// <param name="id">Its id on the music server</param>
+    /// <returns>The player</returns>
+    public static PlayerEntry Kitchen(string id) => new PlayerEntry(id, "Kitchen", false, "luxplayer-1");
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync() => this._app.DisposeAsync();
@@ -110,12 +131,28 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     #region Private methods
 
     /// <summary>
+    /// Sends a message to every connection
+    /// </summary>
+    /// <param name="message">The name of the message</param>
+    /// <param name="value">What it carries</param>
+    private Task TellAsync(string message, object value) =>
+        this._app.Services.GetRequiredService<IHubContext<PlayersHub>>().Clients.All.SendAsync(message, value, ++this.Revision);
+
+    /// <summary>
+    /// A control plane without players of its own
+    /// </summary>
+    /// <param name="state">The state of the music server</param>
+    /// <returns>The control plane</returns>
+    private static ControlSnapshot ControlPlane(ControlState state) => new ControlSnapshot(
+        [], [], new RuntimeSettings(0, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
+
+    /// <summary>
     /// The state of a player without a track
     /// </summary>
     /// <param name="playerId">The player</param>
     /// <param name="state">What it does</param>
     /// <returns>The state</returns>
-    private static PlayerSnapshot Snapshot(string playerId, PlayState state) => new PlayerSnapshot(
+    private static PlayerSnapshot Told(string playerId, PlayState state) => new PlayerSnapshot(
         new ControlPlayer(playerId, playerId, state, [], false, RepeatMode.Off, RadioState.Off, new PlayerVolume(VolumeKind.Fixed, null, null, false)),
         null,
         new QueueSummary(0, null, null, "1"));
@@ -174,6 +211,12 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
         }
 
         /// <summary>
+        /// The control plane
+        /// </summary>
+        /// <returns>Its state, with the music server connected</returns>
+        public LiveSnapshot Snapshot() => new LiveSnapshot(ControlPlane(ControlState.Connected), ++server.Revision);
+
+        /// <summary>
         /// Follows a player
         /// </summary>
         /// <param name="playerId">The player</param>
@@ -181,14 +224,14 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
         public PlayerLive Follow(string playerId)
         {
             server.Followed[this.Context.ConnectionId] = playerId;
-            return new PlayerLive(Snapshot(playerId, PlayState.Stopped), ++server.Revision);
+            return new PlayerLive(Told(playerId, PlayState.Stopped), ++server.Revision);
         }
 
         /// <summary>
         /// The players
         /// </summary>
         /// <returns>One player</returns>
-        public PlayerListLive Players() => new PlayerListLive([new PlayerEntry("kitchen", "Kitchen", false, "luxplayer-1")], ++server.Revision);
+        public PlayerListLive Players() => new PlayerListLive([Kitchen("kitchen")], ++server.Revision);
     }
 
     #endregion

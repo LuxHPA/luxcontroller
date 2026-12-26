@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using LuxController.Server.Live;
+using LuxController.Ui.Services;
 using LuxHPA.Api;
 
 namespace LuxController.Server.Tests;
@@ -21,8 +21,8 @@ public sealed class PlayerHubTests
     {
         await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
         await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-        PlayerWatch first = controller.Players.Watch("kitchen", () => { });
-        PlayerWatch second = controller.Players.Watch("kitchen", () => { });
+        IPlayerWatch first = controller.Players.Watch("kitchen", () => { });
+        IPlayerWatch second = controller.Players.Watch("kitchen", () => { });
         await TestController.UntilAsync(() => controller.Players.Live && first.Current.Live);
         Assert.Equal("Kitchen", Assert.Single(controller.Players.Players).Name);
         Assert.Equal(["", "kitchen"], luxDsp.Followed.Values.Order());
@@ -51,7 +51,7 @@ public sealed class PlayerHubTests
         FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
         string address = luxDsp.Address.AbsoluteUri;
         await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-        PlayerWatch watch = controller.Players.Watch("kitchen", () => { });
+        IPlayerWatch watch = controller.Players.Watch("kitchen", () => { });
         await TestController.UntilAsync(() => controller.Players.Live && watch.Current.Live);
         for (int sent = 0; sent < 20; sent++)
             await luxDsp.SendAsync("kitchen", PlayState.Playing);
@@ -66,6 +66,25 @@ public sealed class PlayerHubTests
         await TestController.UntilAsync(() => controller.Players.Live && watch.Current.Live);
         Assert.Equal(PlayState.Stopped, watch.Current.Snapshot?.Player.State);
         Assert.Equal(1, restarted.Logins);
+    }
+
+    /// <summary>
+    /// What the music server offers is there while it is connected, and asked again each time it connects
+    /// </summary>
+    [Fact]
+    public async Task AsksWhatTheMusicServerOffers()
+    {
+        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        await TestController.UntilAsync(() => controller.Players.Info is not null);
+        Assert.Equal((true, false), (controller.Players.Info!.Services, controller.Players.Info.Radio));
+
+        await luxDsp.SendControlAsync(ControlState.Unreachable);
+        await TestController.UntilAsync(() => controller.Players.Control == ControlState.Unreachable);
+        Assert.Null(controller.Players.Info);
+
+        await luxDsp.SendControlAsync(ControlState.Connected);
+        await TestController.UntilAsync(() => controller.Players.Info is not null);
     }
 
     #endregion

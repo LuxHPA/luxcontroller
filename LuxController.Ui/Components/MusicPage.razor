@@ -1,0 +1,82 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@inject ControllerScript Script
+@inject NavigationManager Navigation
+
+@* A page of music: its title and the search field, over its content or over what is in its way *@
+<PageHeader Title="@Title" DocumentTitle="@Title">
+    <Actions>
+        <SearchField Placeholder="@L["search"]" Value="@(Text ?? string.Empty)" ValueChanged="Search" Disabled="@(!Session.Linked)" />
+    </Actions>
+</PageHeader>
+@if (Session.Cause is string cause)
+{
+    <EmptyState Title="@cause" Error="@(Session.Problem != SessionProblem.Connecting)">
+        <Actions>
+            @if (!Session.Linked && Session.Problem != SessionProblem.Connecting)
+            {
+                <LuxButton Appearance="LuxButtonAppearance.Primary" OnClick="Layout.OpenSettingsAsync">@L["settings.title"]</LuxButton>
+            }
+        </Actions>
+    </EmptyState>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A search typed on another page goes on in the field of this one
+        if (firstRender && this.Text is not null)
+            await this.Script.ContinueSearchAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Opens the page of a search; the next text of the same search takes its place in the history of the browser
+    /// </summary>
+    /// <param name="text">The text searched</param>
+    private void Search(string text) => this.Navigation.NavigateTo(Addresses.Search(text), replace: this.Text is not null);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The content
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// The text searched, in the address of the page of a search
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Text { get; set; }
+
+    /// <summary>
+    /// The layout, which holds the settings
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

@@ -3,7 +3,7 @@
 
 using LuxHPA.Api;
 
-namespace LuxController.Server.Live;
+namespace LuxController.Ui.Services;
 
 /// <summary>
 /// A player as LuxDSP told it last

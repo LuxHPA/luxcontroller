@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-namespace LuxController.Server.Link;
+namespace LuxController.Ui.Services;
 
 /// <summary>
 /// How this server reaches LuxDSP

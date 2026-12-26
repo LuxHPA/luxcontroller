@@ -7,6 +7,8 @@ using LuxController.Server.Images;
 using LuxController.Server.Link;
 using LuxController.Server.Live;
 using LuxController.Ui;
+using LuxController.Ui.Services;
+using LuxHPA.Design.Web.Player;
 using LuxHPA.Design.Web.Services;
 using LuxHPA.Web.Hosting;
 using Microsoft.AspNetCore.DataProtection;
@@ -48,12 +50,18 @@ public static class ControllerHost
         builder.Services.AddSingleton<LocalNetworks>();
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddLuxPages();
+        builder.Services.AddPlayerComponents();
         builder.Services.AddCookieLanguage("luxcontroller_language");
 
         builder.Services.AddSingleton(config);
         builder.Services.AddSingleton(search);
         builder.Services.AddSingleton<LuxDspLink>();
         builder.Services.AddSingleton<PlayerHub>();
+        builder.Services.AddSingleton<ILuxDspLink>(services => services.GetRequiredService<LuxDspLink>());
+        builder.Services.AddSingleton<IPlayerHub>(services => services.GetRequiredService<PlayerHub>());
+        builder.Services.AddScoped<ControllerScript>();
+        builder.Services.AddScoped<BrowserSession>();
+        builder.Services.AddScoped<MusicCommands>();
         // The hub listens to the link before the link opens
         builder.Services.AddHostedService(services => services.GetRequiredService<PlayerHub>());
         builder.Services.AddHostedService(services => services.GetRequiredService<LuxDspLink>());

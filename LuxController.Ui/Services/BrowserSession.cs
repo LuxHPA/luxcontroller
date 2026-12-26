@@ -1,0 +1,254 @@
+// SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using LuxController.Ui.Localization;
+using LuxHPA.Api;
+using LuxHPA.Api.Client;
+using Microsoft.Extensions.Localization;
+
+namespace LuxController.Ui.Services;
+
+/// <summary>
+/// What a browser commands: its player, chosen among those of the music server and kept for the next visit, and what is in
+/// the way. Its members are used, and its event comes, on the dispatcher of the pages
+/// </summary>
+public sealed class BrowserSession : IDisposable
+{
+    #region Fields
+
+    /// <summary>
+    /// The link to LuxDSP
+    /// </summary>
+    private readonly ILuxDspLink _link;
+
+    /// <summary>
+    /// The live state of LuxDSP
+    /// </summary>
+    private readonly IPlayerHub _hub;
+
+    /// <summary>
+    /// Keeps the choices in the browser
+    /// </summary>
+    private readonly ControllerScript _script;
+
+    /// <summary>
+    /// The texts
+    /// </summary>
+    private readonly IStringLocalizer<Strings> _texts;
+
+    /// <summary>
+    /// Runs an action on the dispatcher of the pages
+    /// </summary>
+    private Func<Action, Task> _dispatch = default!;
+
+    /// <summary>
+    /// The context of the circuit, with the language and the formats of the browser
+    /// </summary>
+    private ExecutionContext _circuit = default!;
+
+    /// <summary>
+    /// The player watched; <see langword="null"/> for none
+    /// </summary>
+    private IPlayerWatch? _watch;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the session of a circuit
+    /// </summary>
+    /// <param name="link">The link to LuxDSP</param>
+    /// <param name="hub">The live state of LuxDSP</param>
+    /// <param name="script">Keeps the choices in the browser</param>
+    /// <param name="texts">The texts</param>
+    public BrowserSession(ILuxDspLink link, IPlayerHub hub, ControllerScript script, IStringLocalizer<Strings> texts)
+    {
+        this._link = link;
+        this._hub = hub;
+        this._script = script;
+        this._texts = texts;
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Starts from the choices the browser kept
+    /// </summary>
+    /// <param name="kept">The choices</param>
+    /// <param name="dispatch">Runs an action on the dispatcher of the pages</param>
+    public void Start(KeptChoices kept, Func<Action, Task> dispatch)
+    {
+        this._dispatch = dispatch;
+        this._circuit = ExecutionContext.Capture()!;
+        this.PlayerId = kept.PlayerId;
+        this.PlayerName = kept.PlayerName;
+        this.PlaylistsOpen = kept.PlaylistsOpen;
+        this._link.Changed += this.Post;
+        this._hub.Changed += this.Post;
+        this.Refresh();
+    }
+
+    /// <summary>
+    /// Commands a player from now on, and at the next visit
+    /// </summary>
+    /// <param name="player">The player</param>
+    /// <returns>A task that completes when the browser keeps the choice</returns>
+    public async Task ChooseAsync(PlayerEntry player)
+    {
+        this.PlayerId = player.LuxDspPlayerId;
+        this.PlayerName = player.Name;
+        this.Refresh();
+        await this._script.KeepAsync(KeptChoices.PlayerIdCookie, player.LuxDspPlayerId);
+        await this._script.KeepAsync(KeptChoices.PlayerNameCookie, player.Name);
+    }
+
+    /// <summary>
+    /// Opens or closes the playlists in the navigation, now and at the next visit
+    /// </summary>
+    /// <param name="open">Whether they are open</param>
+    /// <returns>A task that completes when the browser keeps the choice</returns>
+    public Task OpenPlaylistsAsync(bool open)
+    {
+        this.PlaylistsOpen = open;
+        return this._script.KeepAsync(KeptChoices.PlaylistsCookie, open ? KeptChoices.OpenValue : string.Empty);
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        this._link.Changed -= this.Post;
+        this._hub.Changed -= this.Post;
+        this._watch?.Dispose();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Takes a change from the thread it happened on, which knows nothing of the language of the browser
+    /// </summary>
+    private void Post() => ExecutionContext.Run(this._circuit, _ => this._dispatch(this.Refresh), null);
+
+    /// <summary>
+    /// Finds the player chosen on the music server, which can give it another id, and watches it. While LuxDSP does not
+    /// answer the last player stays watched
+    /// </summary>
+    private void Refresh()
+    {
+        PlayerEntry? listed = this._hub.Players.FirstOrDefault(player => player.LuxDspPlayerId == this.PlayerId);
+
+        if (listed is not null)
+            this.PlayerName = listed.Name;
+        if (listed?.Id != this.MusicPlayerId && (listed is not null || this._hub.Live))
+        {
+            this._watch?.Dispose();
+            this.MusicPlayerId = listed?.Id;
+            this._watch = listed is null ? null : this._hub.Watch(listed.Id, this.Post);
+        }
+        this.Changed?.Invoke();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The id on LuxDSP of the player chosen; <see langword="null"/> before the first choice
+    /// </summary>
+    public string? PlayerId { get; private set; }
+
+    /// <summary>
+    /// The name of the player chosen
+    /// </summary>
+    public string? PlayerName { get; private set; }
+
+    /// <summary>
+    /// The id of the player chosen on the music server; <see langword="null"/> while it is not listed
+    /// </summary>
+    public string? MusicPlayerId { get; private set; }
+
+    /// <summary>
+    /// The playlists are open in the navigation
+    /// </summary>
+    public bool PlaylistsOpen { get; private set; }
+
+    /// <summary>
+    /// The player chosen, as LuxDSP told it last; <see langword="null"/> while it is not listed
+    /// </summary>
+    public PlayerView? Player => this._watch?.Current;
+
+    /// <summary>
+    /// The players of the music server
+    /// </summary>
+    public IReadOnlyList<PlayerEntry> Players => this._hub.Players;
+
+    /// <summary>
+    /// What the music server offers, while it is connected
+    /// </summary>
+    public ControlInfo? Info => this._hub.Info;
+
+    /// <summary>
+    /// The API of LuxDSP, while the link is open
+    /// </summary>
+    public MusicClient? Client => this._link.Client;
+
+    /// <summary>
+    /// The root of LuxDSP, while the link is open
+    /// </summary>
+    public Uri? LuxDsp => this._link.Address;
+
+    /// <summary>
+    /// The state of LuxDSP has arrived, though it can be the last one before an interruption
+    /// </summary>
+    public bool Linked => this._hub.Control is not null;
+
+    /// <summary>
+    /// LuxDSP stopped answering and is being reached again: what is shown is its last state
+    /// </summary>
+    public bool Reconnecting => this.Linked && (!this._hub.Live || this.Player is { Snapshot: not null, Live: false });
+
+    /// <summary>
+    /// What is in the way
+    /// </summary>
+    public SessionProblem Problem => this._hub.Control switch
+    {
+        ControlState.Connected when this.PlayerId is null || this.MusicPlayerId is not null => SessionProblem.None,
+        ControlState.Connected => this.Info is null ? SessionProblem.Connecting : SessionProblem.PlayerMissing,
+        ControlState.None => SessionProblem.NoControl,
+        ControlState.CredentialsRejected => SessionProblem.CredentialsRejected,
+        ControlState.Unreachable => SessionProblem.ControlUnreachable,
+        _ => this._link.State switch
+        {
+            LinkState.NotFound => SessionProblem.NotFound,
+            LinkState.Several => SessionProblem.Several,
+            LinkState.Unreachable => SessionProblem.Unreachable,
+            LinkState.LoginNeeded => SessionProblem.LoginNeeded,
+            _ => SessionProblem.Connecting,
+        },
+    };
+
+    /// <summary>
+    /// <see cref="Problem"/> in words; <see langword="null"/> when nothing is in the way
+    /// </summary>
+    public string? Cause => this.Problem switch
+    {
+        SessionProblem.None => null,
+        SessionProblem.PlayerMissing => this._texts["problems.PlayerMissing", this.PlayerName!, this.Info!.MusicServerName].Value,
+        SessionProblem problem => this._texts[$"problems.{problem}"].Value,
+    };
+
+    #endregion
+
+    #region Events
+
+    /// <summary>
+    /// A property changed
+    /// </summary>
+    public event Action? Changed;
+
+    #endregion
+}

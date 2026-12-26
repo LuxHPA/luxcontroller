@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxController.Server.Link;
+using LuxController.Ui.Services;
 using LuxHPA.Api.Live;
 
 namespace LuxController.Server.Live;

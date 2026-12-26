@@ -1,0 +1,269 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@using LuxHPA.Api.Live
+@inject ControllerScript Script
+@inject MusicCommands Commands
+@inject NavigationManager Navigation
+
+@* The bar of the track of the player chosen, with its volume, the list of the players and the queue *@
+<TrackBar State="State"
+          PlayerHref="@Addresses.Player"
+          Images="@(Track?.ImageKey is string image ? [Addresses.Image(image, LuxSizes.FootCover)] : [])"
+          Title="@(Track?.Line1 ?? (Session.Linked ? Session.Cause : null))"
+          TitleHref="@(Track?.AlbumRef is string album ? Addresses.Album(album) : null)"
+          Artist="@Track?.Line2"
+          ArtistHref="@(Track?.ArtistRef is string artist ? Addresses.Artist(artist) : null)"
+          Time="@Time"
+          Position="_position"
+          Duration="@(Track?.Duration ?? 0)"
+          Channels="_channels"
+          Step="_step"
+          Seek="@(seconds => Commands.SendAsync(new PlayerCommand.Seek(seconds)))"
+          Playing="Playing"
+          PlayPause="@(() => Commands.SendAsync(Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play()))"
+          Previous="@(() => Commands.SendAsync(new PlayerCommand.Previous()))"
+          Next="@(() => Commands.SendAsync(new PlayerCommand.Next()))"
+          Shuffled="@(Snapshot?.Player.Shuffle == true)"
+          Shuffle="@(() => Commands.SendAsync(new PlayerCommand.SetShuffle(!Snapshot!.Player.Shuffle)))"
+          Repeated="@Repeated(Snapshot?.Player.Repeat)"
+          Repeat="@(() => Commands.SendAsync(new PlayerCommand.SetRepeat(AfterRepeat(Snapshot!.Player.Repeat))))">
+    <Tools>
+        @if (Snapshot is not null)
+        {
+            <PlayerVolumeBar @key="Snapshot.Player.Id" Volume="Snapshot.Player.Volume" />
+        }
+        <PlayerButton Name="@(Session.PlayerName ?? L["player.choose"])">
+            @foreach (PlayerEntry player in Session.Players)
+            {
+                <LuxMenuItem @key="player.Id" Icon="LuxIcons.Players" Checked="@(player.LuxDspPlayerId == Session.PlayerId)" OnClick="@(() => Session.ChooseAsync(player))">
+                    <ChildContent>@player.Name</ChildContent>
+                    <End>
+                        @if (player.Playing)
+                        {
+                            <Tag Dot Tone="LuxTone.Accent">@L["player.playing"]</Tag>
+                        }
+                    </End>
+                </LuxMenuItem>
+            }
+            @if (Session.Players.Count == 0)
+            {
+                <LuxMenuItem Disabled>@L["player.none"]</LuxMenuItem>
+            }
+        </PlayerButton>
+        <IconButton Icon="LuxIcons.Queue" Label="@L["queue"]" Selected="@QueueOpen" OnClick="@(() => Navigation.NavigateTo(QueueOpen ? Addresses.Player : Addresses.Queue))" />
+    </Tools>
+</TrackBar>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The pause between two drawings of the position
+    /// </summary>
+    private static readonly TimeSpan s_tick = TimeSpan.FromSeconds(1);
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// Moves the position on while the track plays
+    /// </summary>
+    private Timer? _clock;
+
+    /// <summary>
+    /// The position drawn, in seconds
+    /// </summary>
+    private double _position;
+
+    /// <summary>
+    /// The waveform the channels come from
+    /// </summary>
+    private Waveform? _waveform;
+
+    /// <summary>
+    /// The envelope of the track, one array for each channel
+    /// </summary>
+    private byte[][] _channels = [];
+
+    /// <summary>
+    /// The step of the envelope, as a share of the duration
+    /// </summary>
+    private double _step;
+
+    /// <summary>
+    /// The list of the players opened by itself, on the first visit
+    /// </summary>
+    private bool _offered;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        this.Navigation.LocationChanged -= this.OnLocationChanged;
+        this._clock?.Dispose();
+        base.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        this.Navigation.LocationChanged += this.OnLocationChanged;
+        this._clock = new Timer(_ => this.InvokeAsync(this.MoveOn));
+        this.Read();
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (this._offered || this.Session.PlayerId is not null || this.Session.Players.Count == 0)
+            return;
+        this._offered = true;
+        await this.Script.OpenPlayersAsync();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        this.Read();
+        base.OnSessionChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the state of the player: its envelope, its position, and whether the position moves
+    /// </summary>
+    private void Read()
+    {
+        Waveform? waveform = this.Snapshot?.Waveform;
+        double duration = this.Track?.Duration ?? 0;
+
+        if (waveform is null || duration <= 0)
+        {
+            this._waveform = null;
+            this._channels = [];
+        }
+        else if (!ReferenceEquals(waveform, this._waveform))
+        {
+            this._waveform = waveform;
+            this._channels = [Convert.FromBase64String(waveform.Left), Convert.FromBase64String(waveform.Right)];
+            this._step = waveform.Step / duration;
+        }
+        this.Move();
+        this._clock!.Change(this.State == TrackBarState.Ready && this.Playing ? s_tick : Timeout.InfiniteTimeSpan, s_tick);
+    }
+
+    /// <summary>
+    /// Takes the position of now; it stays where it was while LuxDSP does not answer
+    /// </summary>
+    private void Move()
+    {
+        if (this.Session.Player is not { Live: true, Snapshot: PlayerSnapshot snapshot } player)
+            return;
+        double position = TrackProgress.Position(snapshot, (Environment.TickCount64 - player.ReceivedAt) / 1000.0);
+        this._position = Math.Min(position, snapshot.NowPlaying?.Duration ?? position);
+    }
+
+    /// <summary>
+    /// Draws the position of now
+    /// </summary>
+    private void MoveOn()
+    {
+        this.Move();
+        this.StateHasChanged();
+    }
+
+    /// <summary>
+    /// Draws whether the queue is open in the page the browser goes to
+    /// </summary>
+    /// <param name="sender">The navigation</param>
+    /// <param name="args">The new address</param>
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => this.StateHasChanged();
+
+    /// <summary>
+    /// What the repeat of the bar shows
+    /// </summary>
+    /// <param name="mode">The repeat of the player</param>
+    /// <returns>The repeat of the bar</returns>
+    private static TrackRepeat Repeated(RepeatMode? mode) => mode switch
+    {
+        RepeatMode.All => TrackRepeat.All,
+        RepeatMode.One => TrackRepeat.One,
+        _ => TrackRepeat.Off,
+    };
+
+    /// <summary>
+    /// The repeat a press leads to: none, the queue, the track, and none again
+    /// </summary>
+    /// <param name="mode">The repeat of the player</param>
+    /// <returns>The repeat asked for</returns>
+    private static RepeatMode AfterRepeat(RepeatMode mode) => mode switch
+    {
+        RepeatMode.Off => RepeatMode.All,
+        RepeatMode.All => RepeatMode.One,
+        _ => RepeatMode.Off,
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The player; <see langword="null"/> while something is in the way of it
+    /// </summary>
+    private PlayerSnapshot? Snapshot => this.Session.Cause is null ? this.Session.Player?.Snapshot : null;
+
+    /// <summary>
+    /// Its track
+    /// </summary>
+    private NowPlaying? Track => this.Snapshot?.NowPlaying;
+
+    /// <summary>
+    /// The player plays, or is about to
+    /// </summary>
+    private bool Playing => this.Snapshot?.Player.State is PlayState.Playing or PlayState.Loading;
+
+    /// <summary>
+    /// The queue is open
+    /// </summary>
+    private bool QueueOpen => this.Navigation.ToBaseRelativePath(this.Navigation.Uri) == Addresses.Queue;
+
+    /// <summary>
+    /// What the bar shows
+    /// </summary>
+    private TrackBarState State
+    {
+        get
+        {
+            if (!this.Session.Linked && this.Session.Problem != SessionProblem.Connecting)
+                return TrackBarState.Unreachable;
+            if (this.Session.Reconnecting && this.Track is not null)
+                return TrackBarState.Reconnecting;
+            return this.Track is null ? TrackBarState.Empty : TrackBarState.Ready;
+        }
+    }
+
+    /// <summary>
+    /// The position, and the duration of a track that has one
+    /// </summary>
+    private string? Time => this.Track is null
+        ? null
+        : string.Join(" / ", new double?[] { this._position, this.Track.Duration }.OfType<double>().Select(Formats.TrackTimeLabel));
+
+    #endregion
+}

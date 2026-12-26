@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxController.Ui.Services;
+
 namespace LuxController.Server.Live;
 
 /// <summary>
 /// A browser that watches a player, until it is disposed
 /// </summary>
-public sealed class PlayerWatch : IDisposable
+internal sealed class PlayerWatch : IPlayerWatch
 {
     #region Fields
 
@@ -35,7 +37,7 @@ public sealed class PlayerWatch : IDisposable
     /// <param name="hub">The hub that gives the player</param>
     /// <param name="player">The player</param>
     /// <param name="changed">Told each change of the player</param>
-    internal PlayerWatch(PlayerHub hub, SharedPlayer player, Action changed)
+    public PlayerWatch(PlayerHub hub, SharedPlayer player, Action changed)
     {
         this._hub = hub;
         this._player = player;
@@ -58,9 +60,7 @@ public sealed class PlayerWatch : IDisposable
 
     #region Properties
 
-    /// <summary>
-    /// The player as LuxDSP told it last
-    /// </summary>
+    /// <inheritdoc/>
     public PlayerView Current => this._player.View;
 
     #endregion

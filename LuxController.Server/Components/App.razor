@@ -5,6 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @using LuxController.Ui
 @using LuxController.Ui.Localization
+@using LuxController.Ui.Services
 @using LuxHPA.Design.Web.Components
 @using LuxHPA.Web.Hosting
 @using Microsoft.Extensions.Localization
@@ -13,7 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @* The document of the pages *@
 <HostPage Title="LuxController" Styles="@s_styles" Disconnected="@L["shell.disconnected"]">
-    <Routes @rendermode="HostPage.Interactive" />
+    <Routes Kept="@KeptChoices.Read(name => HttpContext.Request.Cookies[name])" @rendermode="HostPage.Interactive" />
 </HostPage>
 
 @code {

@@ -120,6 +120,11 @@ internal sealed class TestController : IAsyncDisposable
     public PlayerHub Players => this._app.Services.GetRequiredService<PlayerHub>();
 
     /// <summary>
+    /// The services
+    /// </summary>
+    public IServiceProvider Services => this._app.Services;
+
+    /// <summary>
     /// The data folder
     /// </summary>
     public string DataDirectory { get; }

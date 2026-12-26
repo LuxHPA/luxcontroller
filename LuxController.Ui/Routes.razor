@@ -3,5 +3,26 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
+@inject BrowserSession Session
+
 @* The pages of LuxController; an address without a page leads to Home *@
 <PageRouter Pages="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.Home)" Layout="typeof(MainLayout)" />
+
+@code {
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => this.Session.Start(this.Kept, this.InvokeAsync);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// What the browser kept from its last visit
+    /// </summary>
+    [Parameter, EditorRequired]
+    public KeptChoices Kept { get; set; } = default!;
+
+    #endregion
+}

@@ -1,0 +1,94 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject MusicCommands Commands
+@inject Formats Formats
+
+@* The volume of a player: a bar over its levels, one step at a time for a player that has none, nothing for a fixed one *@
+@if (Volume.Kind == VolumeKind.Absolute)
+{
+    <VolumeBar Value="@(_sending ?? Volume.Scale!.IndexOf(Volume.Value))" Maximum="@(Volume.Scale!.Count - 1)" Text="@Level" Muted="Volume.Muted" ValueChanged="SetAsync" Mute="MuteAsync" />
+}
+else if (Volume.Kind == VolumeKind.Incremental)
+{
+    <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "volume.unmute" : "volume.mute"]" OnClick="MuteAsync" />
+    <IconButton Icon="LuxIcons.Decrease" Label="@L["volume.down"]" OnClick="@(() => StepAsync(-1))" />
+    <IconButton Icon="LuxIcons.Increase" Label="@L["volume.up"]" OnClick="@(() => StepAsync(1))" />
+}
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The key of the text of a volume the player did not take
+    /// </summary>
+    private const string Failure = "volume.failed";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The index of the level on its way to the player, the last one the slider gave; <see langword="null"/> for none
+    /// </summary>
+    private double? _sending;
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Sends the levels of the slider one at a time: those it passes while one is on its way are left out, but for the last
+    /// </summary>
+    /// <param name="index">The index of the level on the scale</param>
+    /// <returns>A task that completes when the player has the level</returns>
+    private async Task SetAsync(double index)
+    {
+        bool sending = this._sending.HasValue;
+
+        this._sending = index;
+        if (sending)
+            return;
+        do
+        {
+            index = this._sending.Value;
+            await this.Commands.SendAsync(new PlayerCommand.SetVolume(this.Volume.Scale![(int)index]), Failure);
+        }
+        while (this._sending != index);
+        this._sending = null;
+    }
+
+    /// <summary>
+    /// Moves the volume by steps
+    /// </summary>
+    /// <param name="steps">The steps, below zero to lower it</param>
+    /// <returns>A task that completes when the player took them</returns>
+    private Task StepAsync(int steps) => this.Commands.SendAsync(new PlayerCommand.StepVolume(steps), Failure);
+
+    /// <summary>
+    /// Mutes the player or gives its sound back
+    /// </summary>
+    /// <returns>A task that completes when the player took the command</returns>
+    private Task MuteAsync() => this.Commands.SendAsync(new PlayerCommand.SetMute(!this.Volume.Muted), Failure);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The level shown, in dB
+    /// </summary>
+    private string Level => (this._sending is double index ? this.Volume.Scale![(int)index] : this.Volume.Value) is double level
+        ? this.Formats.DbLabel(level)
+        : "−∞ dB";
+
+    /// <summary>
+    /// The volume as LuxDSP told it last
+    /// </summary>
+    [Parameter, EditorRequired]
+    public PlayerVolume Volume { get; set; } = default!;
+
+    #endregion
+}

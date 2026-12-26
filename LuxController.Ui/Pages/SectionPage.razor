@@ -1,0 +1,28 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/{Section:regex(^(artists|albums|tracks|genres|playlists|favorites|added|played|services|radio|search|player)$)}"
+@page "/{Section:regex(^(album|artist|playlist)$)}/{*Ref}"
+
+@* The places of the navigation and of the bar of the track, each with its title *@
+<MusicPage Title="@L["pages." + Section]" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The place, the first part of the address
+    /// </summary>
+    [Parameter]
+    public string Section { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The reference on the music server of what the page shows
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

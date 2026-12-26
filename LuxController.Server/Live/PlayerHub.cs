@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxController.Server.Link;
+using LuxController.Ui.Services;
 using LuxHPA.Api;
 
 namespace LuxController.Server.Live;
 
 /// <summary>
-/// The live state of LuxDSP the browsers share: one connection for the list of the players, and one for each player at
-/// least one browser watches. All of them move to another LuxDSP with the <see cref="LuxDspLink"/>
+/// The live state of LuxDSP the browsers share: one connection for the music server and the list of its
+/// players, and one for each player at least one browser watches. All of them move to another LuxDSP with the <see cref="LuxDspLink"/>
 /// </summary>
-public sealed class PlayerHub : IHostedService
+public sealed class PlayerHub : IHostedService, IPlayerHub
 {
     #region Fields
 
@@ -53,6 +54,16 @@ public sealed class PlayerHub : IHostedService
     /// The revision of <see cref="Players"/>
     /// </summary>
     private ulong _revision;
+
+    /// <summary>
+    /// The revision of <see cref="Control"/>
+    /// </summary>
+    private ulong _controlRevision;
+
+    /// <summary>
+    /// <see cref="Info"/> is read, or being read
+    /// </summary>
+    private bool _informed;
 
     #endregion
 
@@ -97,13 +108,8 @@ public sealed class PlayerHub : IHostedService
         await Task.WhenAll(connections.Select(connection => connection.DisposeAsync().AsTask()));
     }
 
-    /// <summary>
-    /// Watches a player of the music server over the connection of the browsers that watch it already, or a new one
-    /// </summary>
-    /// <param name="playerId">The id of the player on the music server</param>
-    /// <param name="changed">Told each change of the player, on a thread of the connection</param>
-    /// <returns>The player, watched until it is disposed</returns>
-    public PlayerWatch Watch(string playerId, Action changed)
+    /// <inheritdoc/>
+    public IPlayerWatch Watch(string playerId, Action changed)
     {
         lock (this._gate)
         {
@@ -159,6 +165,8 @@ public sealed class PlayerHub : IHostedService
             this._list = client is null ? null : this.Listen(client);
             this._list?.Open();
             this.Players = [];
+            this.Control = null;
+            this.Info = null;
             this.Live = false;
             moved = [.. this._watched.Values];
             foreach (SharedPlayer player in moved)
@@ -173,15 +181,16 @@ public sealed class PlayerHub : IHostedService
     }
 
     /// <summary>
-    /// Creates the connection of the list
+    /// Creates the connection of the music server and the list
     /// </summary>
     /// <param name="client">The LuxDSP</param>
     /// <returns>The connection, still closed</returns>
     private LuxDspConnection Listen(LuxDspClient client)
     {
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
+        connection.Changed += (state, revision) => this.TakeControl(connection, client, state.Control, revision);
         connection.PlayersChanged += players => this.Take(connection, players);
-        connection.Opened += () => _ = this.ReadAsync(connection);
+        connection.Opened += () => _ = this.ReadAsync(connection, client);
         connection.Interrupted += () =>
         {
             lock (this._gate)
@@ -197,11 +206,12 @@ public sealed class PlayerHub : IHostedService
     }
 
     /// <summary>
-    /// Reads the list on a connection that opened; a failure waits for the next opening
+    /// Reads the state of the music server and the list on a connection that opened; a failure waits for the next opening
     /// </summary>
     /// <param name="connection">The connection</param>
+    /// <param name="client">The LuxDSP of the connection</param>
     /// <returns>A task that completes with the reading</returns>
-    private async Task ReadAsync(LuxDspConnection connection)
+    private async Task ReadAsync(LuxDspConnection connection, LuxDspClient client)
     {
         lock (this._gate)
         {
@@ -209,16 +219,20 @@ public sealed class PlayerHub : IHostedService
                 return;
             // A LuxDSP that restarted counts its revisions from 1 again
             this._revision = 0;
+            this._controlRevision = 0;
+            this._informed = false;
         }
         try
         {
+            LiveSnapshot control = await connection.SnapshotAsync(connection.Stopping);
+            this.TakeControl(connection, client, control.Snapshot.Control, control.Revision);
             this.Take(connection, await connection.PlayersAsync(connection.Stopping));
         }
         catch (Exception error)
         {
             if (connection.Stopping.IsCancellationRequested)
                 return;
-            this._logger.LogWarning(error, "players of LuxDSP not read");
+            this._logger.LogWarning(error, "state of LuxDSP not read");
         }
     }
 
@@ -241,27 +255,86 @@ public sealed class PlayerHub : IHostedService
         this.Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Takes a state of the music server newer than the one seen, and asks a music server that connected what it offers
+    /// </summary>
+    /// <param name="connection">The connection it came from</param>
+    /// <param name="client">The LuxDSP of the connection</param>
+    /// <param name="control">The state</param>
+    /// <param name="revision">Its revision</param>
+    private void TakeControl(LuxDspConnection connection, LuxDspClient client, ControlState control, ulong revision)
+    {
+        bool asks;
+
+        lock (this._gate)
+        {
+            if (connection != this._list || revision <= this._controlRevision)
+                return;
+            this._controlRevision = revision;
+            asks = control == ControlState.Connected && !this._informed;
+            if (control == this.Control && !asks)
+                return;
+            this.Control = control;
+            this._informed = asks;
+            if (!asks)
+                this.Info = null;
+        }
+        if (asks)
+            _ = this.AskInfoAsync(connection, client);
+        this.Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Asks what the music server offers; after a failure the next state asks again
+    /// </summary>
+    /// <param name="connection">The connection that told the state</param>
+    /// <param name="client">The LuxDSP of the connection</param>
+    /// <returns>A task that completes with the answer</returns>
+    private async Task AskInfoAsync(LuxDspConnection connection, LuxDspClient client)
+    {
+        ControlInfo? info = null;
+
+        try
+        {
+            info = await client.InfoAsync(connection.Stopping);
+        }
+        catch (Exception error)
+        {
+            if (connection.Stopping.IsCancellationRequested)
+                return;
+            this._logger.LogWarning(error, "music server of LuxDSP not read");
+        }
+        lock (this._gate)
+        {
+            if (connection != this._list || this.Control != ControlState.Connected)
+                return;
+            this._informed = info is not null;
+            this.Info = info;
+        }
+        this.Changed?.Invoke();
+    }
+
     #endregion
 
     #region Properties
 
-    /// <summary>
-    /// The players of the music server, as LuxDSP told them last
-    /// </summary>
+    /// <inheritdoc/>
     public IReadOnlyList<PlayerEntry> Players { get; private set; } = [];
 
-    /// <summary>
-    /// <see cref="Players"/> is up to date; otherwise the connection to LuxDSP is opening
-    /// </summary>
+    /// <inheritdoc/>
+    public ControlState? Control { get; private set; }
+
+    /// <inheritdoc/>
+    public ControlInfo? Info { get; private set; }
+
+    /// <inheritdoc/>
     public bool Live { get; private set; }
 
     #endregion
 
     #region Events
 
-    /// <summary>
-    /// <see cref="Players"/> or <see cref="Live"/> changed. On a thread of the link or of the connection
-    /// </summary>
+    /// <inheritdoc/>
     public event Action? Changed;
 
     #endregion

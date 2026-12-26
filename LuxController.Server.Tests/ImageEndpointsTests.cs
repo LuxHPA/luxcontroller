@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using LuxController.Server.Link;
+using LuxController.Ui.Services;
 using System.Net;
 
 namespace LuxController.Server.Tests;
