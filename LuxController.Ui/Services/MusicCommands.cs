@@ -4,6 +4,7 @@
 using LuxController.Ui.Localization;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.Localization;
 
@@ -25,8 +26,10 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     /// <param name="command">The command</param>
     /// <param name="failure">The key of the text of a failure</param>
     /// <returns>A task that completes when the player took the command or the failure is shown</returns>
-    public async Task SendAsync(PlayerCommand command, string failure = "commands.failed")
+    public async Task SendAsync(PlayerCommand command, string failure = "player.commandFailed")
     {
+        string shown = texts[failure];
+
         try
         {
             // The player can leave the list between the drawing of a command and its press
@@ -40,8 +43,9 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
         {
             if (!SessionClient.IsUnanswered(error))
                 throw;
+            shown = texts.Failure(shown, error);
         }
-        await toasts.ErrorAsync(texts[failure]);
+        await toasts.ErrorAsync(shown);
     }
 
     #endregion

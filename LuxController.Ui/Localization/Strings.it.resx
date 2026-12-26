@@ -12,41 +12,11 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="pages.home" xml:space="preserve">
-    <value>Home</value>
-  </data>
-  <data name="pages.artists" xml:space="preserve">
-    <value>Artisti</value>
-  </data>
-  <data name="pages.albums" xml:space="preserve">
-    <value>Album</value>
-  </data>
-  <data name="pages.tracks" xml:space="preserve">
-    <value>Brani</value>
-  </data>
-  <data name="pages.genres" xml:space="preserve">
-    <value>Generi</value>
-  </data>
-  <data name="pages.playlists" xml:space="preserve">
-    <value>Playlist</value>
-  </data>
-  <data name="pages.favorites" xml:space="preserve">
-    <value>Preferiti</value>
-  </data>
   <data name="pages.added" xml:space="preserve">
     <value>Aggiunti</value>
   </data>
   <data name="pages.played" xml:space="preserve">
     <value>Ascoltati</value>
-  </data>
-  <data name="pages.services" xml:space="preserve">
-    <value>Servizi</value>
-  </data>
-  <data name="pages.radio" xml:space="preserve">
-    <value>Radio</value>
-  </data>
-  <data name="pages.search" xml:space="preserve">
-    <value>Cerca</value>
   </data>
   <data name="pages.player" xml:space="preserve">
     <value>Player</value>
@@ -69,65 +39,17 @@
   <data name="navigation.title" xml:space="preserve">
     <value>Navigazione</value>
   </data>
-  <data name="navigation.library" xml:space="preserve">
-    <value>Libreria</value>
-  </data>
   <data name="navigation.collections" xml:space="preserve">
     <value>Raccolte</value>
   </data>
   <data name="navigation.playlists" xml:space="preserve">
     <value>Elenco delle playlist</value>
   </data>
-  <data name="search" xml:space="preserve">
-    <value>Cerca</value>
-  </data>
-  <data name="queue" xml:space="preserve">
-    <value>Coda</value>
-  </data>
-  <data name="cancel" xml:space="preserve">
-    <value>Annulla</value>
-  </data>
-  <data name="save" xml:space="preserve">
-    <value>Salva</value>
-  </data>
-  <data name="retry" xml:space="preserve">
-    <value>Riprova</value>
-  </data>
-  <data name="lists.empty" xml:space="preserve">
-    <value>Nessun elemento</value>
-  </data>
-  <data name="lists.failed" xml:space="preserve">
-    <value>Lettura non riuscita</value>
-  </data>
   <data name="player.choose" xml:space="preserve">
     <value>Scegli un player</value>
   </data>
   <data name="player.none" xml:space="preserve">
     <value>Nessun player</value>
-  </data>
-  <data name="player.playing" xml:space="preserve">
-    <value>In riproduzione</value>
-  </data>
-  <data name="commands.failed" xml:space="preserve">
-    <value>Comando non eseguito</value>
-  </data>
-  <data name="volume.failed" xml:space="preserve">
-    <value>Volume non cambiato</value>
-  </data>
-  <data name="volume.mute" xml:space="preserve">
-    <value>Silenzia</value>
-  </data>
-  <data name="volume.unmute" xml:space="preserve">
-    <value>Riattiva l'audio</value>
-  </data>
-  <data name="volume.down" xml:space="preserve">
-    <value>Abbassa il volume</value>
-  </data>
-  <data name="volume.up" xml:space="preserve">
-    <value>Alza il volume</value>
-  </data>
-  <data name="settings.title" xml:space="preserve">
-    <value>Impostazioni</value>
   </data>
   <data name="settings.automatic" xml:space="preserve">
     <value>Automatico</value>
@@ -138,40 +60,19 @@
   <data name="settings.port" xml:space="preserve">
     <value>Porta</value>
   </data>
-  <data name="settings.support" xml:space="preserve">
-    <value>Supporta lo sviluppatore</value>
-  </data>
   <data name="settings.version" xml:space="preserve">
     <value>Versione</value>
   </data>
   <data name="settings.failed" xml:space="preserve">
     <value>Impostazioni non salvate</value>
   </data>
-  <data name="problems.Connecting" xml:space="preserve">
-    <value>Connessione a LuxDSP…</value>
-  </data>
-  <data name="problems.NotFound" xml:space="preserve">
-    <value>LuxDSP non trovato</value>
-  </data>
-  <data name="problems.Several" xml:space="preserve">
-    <value>Trovati più LuxDSP</value>
-  </data>
-  <data name="problems.Unreachable" xml:space="preserve">
-    <value>LuxDSP non raggiungibile</value>
-  </data>
-  <data name="problems.LoginNeeded" xml:space="preserve">
+  <data name="problems.loginNeeded" xml:space="preserve">
     <value>LuxDSP richiede l'accesso</value>
   </data>
-  <data name="problems.NoControl" xml:space="preserve">
-    <value>Nessun server musicale collegato</value>
+  <data name="problems.notFound" xml:space="preserve">
+    <value>LuxDSP non trovato</value>
   </data>
-  <data name="problems.CredentialsRejected" xml:space="preserve">
-    <value>Il server musicale ha rifiutato le credenziali</value>
-  </data>
-  <data name="problems.ControlUnreachable" xml:space="preserve">
-    <value>Server musicale non raggiungibile</value>
-  </data>
-  <data name="problems.PlayerMissing" xml:space="preserve">
-    <value>{0} non compare su {1}</value>
+  <data name="problems.several" xml:space="preserve">
+    <value>Trovati più LuxDSP</value>
   </data>
 </root>

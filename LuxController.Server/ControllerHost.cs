@@ -7,11 +7,14 @@ using LuxController.Server.Images;
 using LuxController.Server.Link;
 using LuxController.Server.Live;
 using LuxController.Ui;
+using LuxController.Ui.Localization;
 using LuxController.Ui.Services;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Web.Player;
 using LuxHPA.Design.Web.Services;
 using LuxHPA.Web.Hosting;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Localization;
 
 namespace LuxController.Server;
 
@@ -52,6 +55,7 @@ public static class ControllerHost
         builder.Services.AddLuxPages();
         builder.Services.AddPlayerComponents();
         builder.Services.AddCookieLanguage("luxcontroller_language");
+        builder.Services.AddSingleton<IStringLocalizer<Strings>, ApplicationTexts<Strings, Strings>>();
 
         builder.Services.AddSingleton(config);
         builder.Services.AddSingleton(search);

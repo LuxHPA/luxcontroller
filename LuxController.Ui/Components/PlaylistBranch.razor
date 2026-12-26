@@ -8,18 +8,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @using LuxHPA.Api.Json
 
 @* The playlists in the navigation: the entry of their page, and each of them under it while it is open, read again each time it opens *@
-<NavBranch Href="playlists" Label="@L["pages.playlists"]" ListLabel="@L["navigation.playlists"]" Icon="LuxIcons.Playlist" Disabled="@(!Session.Linked)"
+<NavBranch Href="playlists" Label="@L["player.library.playlists"]" ListLabel="@L["navigation.playlists"]" Icon="LuxIcons.Playlist" Disabled="@(!Session.Linked)"
            Open="Session.PlaylistsOpen" OpenChanged="OpenAsync">
     @if (_failed)
     {
         <div class="list-note" role="alert">
-            <span>@L["lists.failed"]</span>
-            <LuxButton Appearance="LuxButtonAppearance.Plain" OnClick="ReadAsync">@L["retry"]</LuxButton>
+            <span>@L["player.browseFailed"]</span>
+            <LuxButton Appearance="LuxButtonAppearance.Plain" OnClick="ReadAsync">@L["common.retry"]</LuxButton>
         </div>
     }
     else if (_playlists is { Count: 0 })
     {
-        <div class="list-note">@L["lists.empty"]</div>
+        <div class="list-note">@L["player.listEmpty"]</div>
     }
     else if (_playlists is not null)
     {
@@ -104,19 +104,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>A task that completes when they are read</returns>
     private async Task ReadAsync()
     {
-        List<Playlist> read = [];
-        Page<Playlist> page;
-
         this._failed = false;
         try
         {
-            do
-            {
-                page = await this.Session.Client!.LibraryAsync("playlists", null, read.Count, ReadingSize, ApiJsonContext.Tolerant.PagePlaylist, CancellationToken.None);
-                read.AddRange(page.Items);
-            }
-            while (page.Items.Count > 0 && read.Count < page.Total);
-            this._playlists = read;
+            this._playlists = await PagedList.ReadAsync(
+                (offset, count) => this.Session.Client!.LibraryAsync("playlists", null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, CancellationToken.None),
+                ReadingSize).ToListAsync();
         }
         catch (Exception error)
         {

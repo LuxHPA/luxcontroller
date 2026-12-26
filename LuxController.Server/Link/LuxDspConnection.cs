@@ -3,7 +3,6 @@
 
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Live;
 using Microsoft.AspNetCore.Http.Connections.Client;
 
@@ -47,7 +46,7 @@ public sealed class LuxDspConnection : LiveConnection, IAsyncDisposable
     /// <param name="client">The LuxDSP of the connection</param>
     /// <param name="logger">The log</param>
     public LuxDspConnection(LuxDspClient client, ILogger<LuxDspConnection> logger)
-        : base(ApiJsonContext.Tolerant.Options, logger)
+        : base(LiveJsonContext.Messages, logger)
     {
         this._client = client;
         this.Opened += () => this._refusals = 0;

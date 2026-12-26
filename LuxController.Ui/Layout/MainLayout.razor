@@ -11,25 +11,25 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @* The shell: the L frame with the places of the music, the commands of the stem, the current page and the bar of the track *@
 <LFrame NavigationLabel="@L["navigation.title"]">
     <Destinations>
-        <NavItem Href="" Match="NavLinkMatch.All" Label="@L["pages.home"]" Icon="LuxIcons.Home" />
-        <NavGroup Label="@L["navigation.library"]">
-            <NavItem Disabled="@(!Session.Linked)" Href="artists" Label="@L["pages.artists"]" Icon="LuxIcons.Artist" />
-            <NavItem Disabled="@(!Session.Linked)" Href="albums" Label="@L["pages.albums"]" Icon="LuxIcons.Album" />
-            <NavItem Disabled="@(!Session.Linked)" Href="tracks" Label="@L["pages.tracks"]" Icon="LuxIcons.TrackPlaceholder" />
-            <NavItem Disabled="@(!Session.Linked)" Href="genres" Label="@L["pages.genres"]" Icon="LuxIcons.Genre" />
+        <NavItem Href="" Match="NavLinkMatch.All" Label="@L["tabs.home"]" Icon="LuxIcons.Home" />
+        <NavGroup Label="@L["player.roots.library"]">
+            <NavItem Disabled="@(!Session.Linked)" Href="artists" Label="@L["player.library.artists"]" Icon="LuxIcons.Artist" />
+            <NavItem Disabled="@(!Session.Linked)" Href="albums" Label="@L["player.library.albums"]" Icon="LuxIcons.Album" />
+            <NavItem Disabled="@(!Session.Linked)" Href="tracks" Label="@L["player.library.tracks"]" Icon="LuxIcons.TrackPlaceholder" />
+            <NavItem Disabled="@(!Session.Linked)" Href="genres" Label="@L["player.library.genres"]" Icon="LuxIcons.Genre" />
             <PlaylistBranch />
         </NavGroup>
         <NavGroup Label="@L["navigation.collections"]">
-            <NavItem Disabled="@(!Session.Linked)" Href="favorites" Label="@L["pages.favorites"]" Icon="LuxIcons.Favorite" />
+            <NavItem Disabled="@(!Session.Linked)" Href="favorites" Label="@L["player.roots.favorites"]" Icon="LuxIcons.Favorite" />
             <NavItem Disabled="@(!Session.Linked)" Href="added" Label="@L["pages.added"]" Icon="LuxIcons.RecentlyAdded" />
             <NavItem Disabled="@(!Session.Linked)" Href="played" Label="@L["pages.played"]" Icon="LuxIcons.RecentlyPlayed" />
             @if (Session.Info?.Services == true)
             {
-                <NavItem Href="services" Label="@L["pages.services"]" Icon="LuxIcons.Services" />
+                <NavItem Href="services" Label="@L["player.roots.services"]" Icon="LuxIcons.Services" />
             }
             @if (Session.Info?.Radio == true)
             {
-                <NavItem Href="radio" Label="@L["pages.radio"]" Icon="LuxIcons.Radio" />
+                <NavItem Href="radio" Label="@L["player.roots.radio"]" Icon="LuxIcons.Radio" />
             }
         </NavGroup>
     </Destinations>

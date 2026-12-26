@@ -7,10 +7,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @page "/{Section:regex(^(album|artist|playlist)$)}/{*Ref}"
 
 @* The places of the navigation and of the bar of the track, each with its title *@
-<MusicPage Title="@L["pages." + Section]" />
+<MusicPage Title="@L[TitleKey]" />
 
 @code {
     #region Properties
+
+    /// <summary>
+    /// The key of the title of the place
+    /// </summary>
+    private string TitleKey => this.Section switch
+    {
+        "artists" or "albums" or "tracks" or "genres" or "playlists" => "player.library." + this.Section,
+        "favorites" or "services" or "radio" => "player.roots." + this.Section,
+        "search" => "player.search",
+        _ => "pages." + this.Section,
+    };
 
     /// <summary>
     /// The place, the first part of the address

@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @* A page of music: its title and the search field, over its content or over what is in its way *@
 <PageHeader Title="@Title" DocumentTitle="@Title">
     <Actions>
-        <SearchField Placeholder="@L["search"]" Value="@(Text ?? string.Empty)" ValueChanged="Search" Disabled="@(!Session.Linked)" />
+        <SearchField Placeholder="@L["player.search"]" Value="@(Text ?? string.Empty)" ValueChanged="Search" Disabled="@(!Session.Linked)" />
     </Actions>
 </PageHeader>
 @if (Session.Cause is string cause)

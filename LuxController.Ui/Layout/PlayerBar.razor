@@ -21,7 +21,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           Position="_position"
           Duration="@(Track?.Duration ?? 0)"
           Channels="_channels"
-          Step="_step"
+          Step="@(_envelope?.Step ?? 0)"
           Seek="@(seconds => Commands.SendAsync(new PlayerCommand.Seek(seconds)))"
           Playing="Playing"
           PlayPause="@(() => Commands.SendAsync(Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play()))"
@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           Shuffled="@(Snapshot?.Player.Shuffle == true)"
           Shuffle="@(() => Commands.SendAsync(new PlayerCommand.SetShuffle(!Snapshot!.Player.Shuffle)))"
           Repeated="@Repeated(Snapshot?.Player.Repeat)"
-          Repeat="@(() => Commands.SendAsync(new PlayerCommand.SetRepeat(AfterRepeat(Snapshot!.Player.Repeat))))">
+          Repeat="@(() => Commands.SendAsync(new PlayerCommand.SetRepeat(Snapshot!.Player.Repeat.Next())))">
     <Tools>
         @if (Snapshot is not null)
         {
@@ -44,7 +44,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
                     <End>
                         @if (player.Playing)
                         {
-                            <Tag Dot Tone="LuxTone.Accent">@L["player.playing"]</Tag>
+                            <Tag Dot Tone="LuxTone.Accent">@L["status.playing"]</Tag>
                         }
                     </End>
                 </LuxMenuItem>
@@ -54,7 +54,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 <LuxMenuItem Disabled>@L["player.none"]</LuxMenuItem>
             }
         </PlayerButton>
-        <IconButton Icon="LuxIcons.Queue" Label="@L["queue"]" Selected="@QueueOpen" OnClick="@(() => Navigation.NavigateTo(QueueOpen ? Addresses.Player : Addresses.Queue))" />
+        <IconButton Icon="LuxIcons.Queue" Label="@L["player.queueTitle"]" Selected="@QueueOpen" OnClick="@(() => Navigation.NavigateTo(QueueOpen ? Addresses.Player : Addresses.Queue))" />
     </Tools>
 </TrackBar>
 
@@ -81,19 +81,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private double _position;
 
     /// <summary>
-    /// The waveform the channels come from
+    /// Decodes the envelope of the track
     /// </summary>
-    private Waveform? _waveform;
+    private readonly EnvelopeDecoder _envelopes = new EnvelopeDecoder();
 
     /// <summary>
-    /// The envelope of the track, one array for each channel
+    /// The envelope of the track; <see langword="null"/> for none
+    /// </summary>
+    private TrackEnvelope? _envelope;
+
+    /// <summary>
+    /// The channels of the envelope
     /// </summary>
     private byte[][] _channels = [];
-
-    /// <summary>
-    /// The step of the envelope, as a share of the duration
-    /// </summary>
-    private double _step;
 
     /// <summary>
     /// The list of the players opened by itself, on the first visit
@@ -150,19 +150,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     private void Read()
     {
-        Waveform? waveform = this.Snapshot?.Waveform;
-        double duration = this.Track?.Duration ?? 0;
+        TrackEnvelope? envelope = this._envelopes.Decode(this.Snapshot);
 
-        if (waveform is null || duration <= 0)
+        if (envelope != this._envelope)
         {
-            this._waveform = null;
-            this._channels = [];
-        }
-        else if (!ReferenceEquals(waveform, this._waveform))
-        {
-            this._waveform = waveform;
-            this._channels = [Convert.FromBase64String(waveform.Left), Convert.FromBase64String(waveform.Right)];
-            this._step = waveform.Step / duration;
+            this._envelope = envelope;
+            this._channels = envelope is null ? [] : [envelope.Left, envelope.Right];
         }
         this.Move();
         this._clock!.Change(this.State == TrackBarState.Ready && this.Playing ? s_tick : Timeout.InfiniteTimeSpan, s_tick);
@@ -205,18 +198,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         RepeatMode.All => TrackRepeat.All,
         RepeatMode.One => TrackRepeat.One,
         _ => TrackRepeat.Off,
-    };
-
-    /// <summary>
-    /// The repeat a press leads to: none, the queue, the track, and none again
-    /// </summary>
-    /// <param name="mode">The repeat of the player</param>
-    /// <returns>The repeat asked for</returns>
-    private static RepeatMode AfterRepeat(RepeatMode mode) => mode switch
-    {
-        RepeatMode.Off => RepeatMode.All,
-        RepeatMode.All => RepeatMode.One,
-        _ => RepeatMode.Off,
     };
 
     #endregion

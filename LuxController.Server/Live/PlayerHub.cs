@@ -188,7 +188,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private LuxDspConnection Listen(LuxDspClient client)
     {
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
-        connection.Changed += (state, revision) => this.TakeControl(connection, client, state.Control, revision);
+        connection.ControlStateSeen += (control, revision) => this.TakeControl(connection, client, control, revision);
         connection.PlayersChanged += players => this.Take(connection, players);
         connection.Opened += () => _ = this.ReadAsync(connection, client);
         connection.Interrupted += () =>

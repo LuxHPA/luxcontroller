@@ -13,9 +13,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 else if (Volume.Kind == VolumeKind.Incremental)
 {
-    <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "volume.unmute" : "volume.mute"]" OnClick="MuteAsync" />
-    <IconButton Icon="LuxIcons.Decrease" Label="@L["volume.down"]" OnClick="@(() => StepAsync(-1))" />
-    <IconButton Icon="LuxIcons.Increase" Label="@L["volume.up"]" OnClick="@(() => StepAsync(1))" />
+    <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "player.unmute" : "player.mute"]" OnClick="MuteAsync" />
+    <IconButton Icon="LuxIcons.Decrease" Label="@L["player.volumeDown"]" OnClick="@(() => StepAsync(-1))" />
+    <IconButton Icon="LuxIcons.Increase" Label="@L["player.volumeUp"]" OnClick="@(() => StepAsync(1))" />
 }
 
 @code {
@@ -24,7 +24,7 @@ else if (Volume.Kind == VolumeKind.Incremental)
     /// <summary>
     /// The key of the text of a volume the player did not take
     /// </summary>
-    private const string Failure = "volume.failed";
+    private const string Failure = "player.volumeFailed";
 
     #endregion
 

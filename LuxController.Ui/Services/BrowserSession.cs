@@ -237,8 +237,15 @@ public sealed class BrowserSession : IDisposable
     public string? Cause => this.Problem switch
     {
         SessionProblem.None => null,
-        SessionProblem.PlayerMissing => this._texts["problems.PlayerMissing", this.PlayerName!, this.Info!.MusicServerName].Value,
-        SessionProblem problem => this._texts[$"problems.{problem}"].Value,
+        SessionProblem.NotFound => this._texts["problems.notFound"].Value,
+        SessionProblem.Several => this._texts["problems.several"].Value,
+        SessionProblem.Unreachable => this._texts["server.unreachable"].Value,
+        SessionProblem.LoginNeeded => this._texts["problems.loginNeeded"].Value,
+        SessionProblem.NoControl => this._texts["server.noControl"].Value,
+        SessionProblem.CredentialsRejected => this._texts["control.state.credentials_rejected"].Value,
+        SessionProblem.ControlUnreachable => this._texts["control.state.unreachable"].Value,
+        SessionProblem.PlayerMissing => this._texts["server.targetMissing", this.PlayerName!, this.Info!.MusicServerName].Value,
+        _ => this._texts["server.connecting"].Value,
     };
 
     #endregion
