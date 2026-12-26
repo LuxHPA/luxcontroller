@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxController.Server.Link;
+using LuxHPA.Api.Client;
 
 namespace LuxController.Server.Images;
 
@@ -55,7 +56,7 @@ public static class ImageEndpoints
         }
         catch (Exception error)
         {
-            if (!LuxDspClient.IsUnanswered(error) || http.RequestAborted.IsCancellationRequested)
+            if (!SessionClient.IsUnanswered(error) || http.RequestAborted.IsCancellationRequested)
                 throw;
             http.Response.StatusCode = StatusCodes.Status502BadGateway;
             return;

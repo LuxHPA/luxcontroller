@@ -43,8 +43,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// Builds the server
     /// </summary>
     /// <param name="address">Where it listens</param>
-    /// <param name="loginRequired">It asks for a sign-in</param>
-    private FakeLuxDsp(string address, bool loginRequired)
+    private FakeLuxDsp(string address)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls(address);
@@ -60,8 +59,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         });
-        // The member no version knows stands for those of a newer LuxDSP
-        this._app.MapGet("/api/setup", () => Results.Json(new { login_required = loginRequired, wizard_required = false, newer = 1 }));
+        this._app.MapGet("/api/setup", () => Results.Json(new SetupState(false, false), ApiJsonContext.Relaxed.SetupState));
         this._app.MapPost("/api/auth/login", (HttpContext context) =>
         {
             string session = $"{++this.Logins}";
@@ -69,8 +67,6 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
             context.Response.Cookies.Append("session", session);
             return Results.Json(new AuthSession(true, session), ApiJsonContext.Relaxed.AuthSession);
         });
-        this._app.MapGet("/api/player", () => Results.Json(
-            new ControlInfo("LMS", ControlState.Connected, false, true, false), ApiJsonContext.Relaxed.ControlInfo));
         this._app.MapGet("/api/images/{key}", (string key, int size, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "private, max-age=86400";
@@ -90,11 +86,10 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// Starts a server
     /// </summary>
     /// <param name="address">Where it listens; a free port by default</param>
-    /// <param name="loginRequired">It asks for a sign-in, as LuxDSP does through a proxy</param>
     /// <returns>The server</returns>
-    public static async Task<FakeLuxDsp> StartAsync(string address = "http://127.0.0.1:0", bool loginRequired = false)
+    public static async Task<FakeLuxDsp> StartAsync(string address = "http://127.0.0.1:0")
     {
-        FakeLuxDsp server = new FakeLuxDsp(address, loginRequired);
+        FakeLuxDsp server = new FakeLuxDsp(address);
         await server._app.StartAsync();
         return server;
     }

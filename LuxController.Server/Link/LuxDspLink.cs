@@ -156,7 +156,12 @@ public sealed class LuxDspLink : BackgroundService
 
             if (client?.Address != address)
                 client = new LuxDspClient(address, this._clientLogger);
-            LinkState state = await client.OpenAsync(null, cancellationToken);
+            LinkState state = await client.ReplaceSessionAsync(null, cancellationToken) switch
+            {
+                SessionOutcome.Open => LinkState.Open,
+                SessionOutcome.LoginNeeded => LinkState.LoginNeeded,
+                _ => LinkState.Unreachable,
+            };
             this.Tell(new LinkStatus(state, state == LinkState.Open ? client : null), address);
             if (state != LinkState.Open)
             {

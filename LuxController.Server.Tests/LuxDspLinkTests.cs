@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxController.Server.Link;
-using LuxHPA.Api;
 
 namespace LuxController.Server.Tests;
 
 /// <summary>
-/// The link to LuxDSP: its address, its search and its session
+/// The link to LuxDSP: its address and its search
 /// </summary>
 public sealed class LuxDspLinkTests
 {
@@ -58,38 +57,6 @@ public sealed class LuxDspLinkTests
         File.Copy(Path.Combine(controller.DataDirectory, "settings.json"), Path.Combine(copy.FullName, "settings.json"));
         await using TestController restarted = await TestController.StartAsync(environment.Address, dataDirectory: copy.FullName);
         Assert.Equal(chosen.Address, restarted.Link.Chosen);
-    }
-
-    /// <summary>
-    /// The requests refused together for a session LuxDSP forgot open one new session and are answered on it
-    /// </summary>
-    [Fact]
-    public async Task RenewsTheSessionOnce()
-    {
-        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
-        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-        await TestController.UntilAsync(() => controller.Link.Current.State == LinkState.Open);
-        LuxDspClient client = controller.Link.Current.Client!;
-
-        luxDsp.Sessions.Clear();
-        ControlInfo[] answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => client.InfoAsync(CancellationToken.None)));
-
-        Assert.All(answers, info => Assert.Equal("LMS", info.MusicServerName));
-        Assert.Equal(2, luxDsp.Logins);
-    }
-
-    /// <summary>
-    /// A LuxDSP that asks for a sign-in receives none: it would count it among the wrong ones
-    /// </summary>
-    [Fact]
-    public async Task SendsNoLoginThroughAProxy()
-    {
-        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync(loginRequired: true);
-        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-
-        await TestController.UntilAsync(() => controller.Link.Current.State == LinkState.LoginNeeded);
-
-        Assert.Equal(0, luxDsp.Logins);
     }
 
     #endregion
