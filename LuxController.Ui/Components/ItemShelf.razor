@@ -1,0 +1,41 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject MusicItems Items
+
+@* A shelf of items, each with its play and its menu, dragged on a playlist or on the bar of the track *@
+<Shelf TItem="MusicItem" Title="@Title" Href="@Href" Items="Shown" Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(drop.Items.Rows.Select(row => Shown[row]).ToList())))">
+    <ItemCover Item="context" />
+</Shelf>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The address of the whole list
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The items on the shelf
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MusicItem> Shown { get; set; } = [];
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

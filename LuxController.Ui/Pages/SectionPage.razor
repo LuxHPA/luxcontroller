@@ -3,37 +3,19 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@page "/{Section:regex(^(tracks|favorites|services|radio|search|player)$)}"
-@page "/{Section:regex(^(album|playlist)$)}/{*Ref}"
+@page "/{Section:regex(^(search|player)$)}"
 
-@* The places of the navigation and of the bar of the track, each with its title *@
-<MusicPage Title="@L[TitleKey]" />
+@* The search and the player, each with its title *@
+<MusicPage Title="@L[Section == "search" ? "player.search" : "pages.player"]" />
 
 @code {
     #region Properties
-
-    /// <summary>
-    /// The key of the title of the place
-    /// </summary>
-    private string TitleKey => this.Section switch
-    {
-        "tracks" => "player.library.tracks",
-        "favorites" or "services" or "radio" => "player.roots." + this.Section,
-        "search" => "player.search",
-        _ => "pages." + this.Section,
-    };
 
     /// <summary>
     /// The place, the first part of the address
     /// </summary>
     [Parameter]
     public string Section { get; set; } = string.Empty;
-
-    /// <summary>
-    /// The reference on the music server of what the page shows
-    /// </summary>
-    [Parameter]
-    public string? Ref { get; set; }
 
     #endregion
 }

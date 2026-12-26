@@ -39,6 +39,9 @@
   <data name="list.dragged" xml:space="preserve">
     <value>{0} items</value>
   </data>
+  <data name="playlist.changed" xml:space="preserve">
+    <value>The playlist has changed in the meantime</value>
+  </data>
   <data name="shell.home" xml:space="preserve">
     <value>LuxController, go to Home</value>
   </data>

@@ -1,0 +1,154 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxHPA.Api.Json
+@inject BrowserSession Session
+@inject ControllerScript Script
+@inject FolderPaths Paths
+@inject MusicItems Items
+
+@* A catalog of the music server at any of its levels: the favorites, the services, the radio, a service or a folder, the last two under the path that leads to them. A name is in the address, as only the level above tells it; the path is in the entry of the history *@
+<MusicPage Title="@Title">
+    @if (Session.Info is ControlInfo info && Session.MusicPlayerId is string player)
+    {
+        <MusicList Source="@((info, player, Here))" Read="@((offset, count, cancellation) => ReadAsync(player, offset, count, cancellation))" Label="@Title" Opened="Open" Path="@(Inside ? LevelsAbove : null)" />
+    }
+</MusicPage>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The place of the online services
+    /// </summary>
+    private const string Services = "services";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The levels above the page
+    /// </summary>
+    private IReadOnlyList<PathLevel> _above = [];
+
+    /// <summary>
+    /// The page whose path the browser was asked
+    /// </summary>
+    private string? _asked;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => this._above = this.Paths.Above(this.Here) ?? [this.Top];
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The entry of the history knows the way of each visit, also after a reload; a page just reached has none yet
+        if (!this.Inside || this._asked == this.Here)
+            return;
+        this._asked = this.Here;
+        if (await this.Script.PathAsync() is { Length: > 0 } kept)
+        {
+            this.Paths.Keep(this.Here, kept);
+            this._above = kept;
+            this.StateHasChanged();
+        }
+        else
+        {
+            await this.Script.KeepPathAsync(this._above);
+        }
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads items of the level
+    /// </summary>
+    /// <param name="player">The id of the player on the music server</param>
+    /// <param name="offset">The index of the first item</param>
+    /// <param name="count">The items at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The items</returns>
+    private async Task<Page<MusicItem>> ReadAsync(string player, int offset, int count, CancellationToken cancellation)
+    {
+        if (this.Root == Services && !this.Inside)
+            return MusicItems.Of(await this.Session.Reader.BrowseAsync(player, Services, null, offset, count, ApiJsonContext.Tolerant.PageService, cancellation), MusicItems.Of);
+
+        string path = this.Folder is not null ? MusicCatalogs.Folder(this.Folder) : this.Service is not null ? MusicCatalogs.Service(this.Service) : this.Root;
+        return MusicItems.Of(await this.Session.Reader.CatalogAsync(player, path, offset, count, cancellation), item => this.Items.Of(item, this.Root));
+    }
+
+    /// <summary>
+    /// Remembers the way to a level about to be opened
+    /// </summary>
+    /// <param name="item">What opens it</param>
+    private void Open(MusicItem item)
+    {
+        if (item.Album is null)
+            this.Paths.Keep(item.Href!, this.Inside ? [.. this._above, new PathLevel(this.Title, this.Here)] : [this.Top]);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The path that leads to the page
+    /// </summary>
+    private RenderFragment LevelsAbove => @<LevelPath Above="_above" Current="@Title" />;
+
+    /// <summary>
+    /// The page is a service or a folder
+    /// </summary>
+    private bool Inside => this.Service is not null || this.Folder is not null;
+
+    /// <summary>
+    /// The first level
+    /// </summary>
+    private PathLevel Top => new PathLevel(this.L["player.roots." + this.Root], this.Root);
+
+    /// <summary>
+    /// The title of the page
+    /// </summary>
+    private string Title => this.Inside && !string.IsNullOrEmpty(this.Name) ? this.Name : this.Top.Name;
+
+    /// <summary>
+    /// The address of the page
+    /// </summary>
+    private string Here => this.Folder is not null ? Addresses.Folder(this.Root, this.Folder, this.Name) : this.Service is not null ? Addresses.Service(this.Service, this.Name) : this.Root;
+
+    /// <summary>
+    /// The place of the navigation it is in, the path of the catalog in the API: <c>favorites</c>, <c>services</c> or
+    /// <c>radio</c>
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Root { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The reference on the music server of the service open
+    /// </summary>
+    [Parameter]
+    public string? Service { get; set; }
+
+    /// <summary>
+    /// The reference on the music server of the folder open
+    /// </summary>
+    [Parameter]
+    public string? Folder { get; set; }
+
+    /// <summary>
+    /// The name of the service or of the folder, in the address of the page
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? Name { get; set; }
+
+    #endregion
+}

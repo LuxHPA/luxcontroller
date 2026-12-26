@@ -1,0 +1,29 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/services"
+@page "/services/{*Service}"
+@page "/services/folders/{*Folder}"
+
+@* The online services of the music server and the folders in them *@
+<Catalog Root="services" Service="@Service" Folder="@Folder" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The reference on the music server of the service open
+    /// </summary>
+    [Parameter]
+    public string? Service { get; set; }
+
+    /// <summary>
+    /// The reference on the music server of the folder open
+    /// </summary>
+    [Parameter]
+    public string? Folder { get; set; }
+
+    #endregion
+}

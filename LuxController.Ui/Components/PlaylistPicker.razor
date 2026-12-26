@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject MusicItems Items
 
 @* The playlists items are added to: a new one first, then those the music server edits, as they are read. A press adds the tracks at the end of the playlist and closes the dialog *@
-<LuxDialog @ref="_dialog" Title="@L["player.addToPlaylist"]" Width="480" Closed="@(() => _reading.Cancel())">
+<LuxDialog @ref="_dialog" Title="@L["player.addToPlaylist"]" Width="480" Flush Closed="@(() => _reading.Cancel())">
     <HeaderContent><CloseButton OnClick="@(() => _dialog!.HideAsync())" /></HeaderContent>
     <ChildContent>
         <div class="playlists">

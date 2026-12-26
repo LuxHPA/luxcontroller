@@ -66,6 +66,7 @@ public static class ControllerHost
         builder.Services.AddScoped<ControllerScript>();
         builder.Services.AddScoped<BrowserSession>();
         builder.Services.AddScoped<MusicItems>();
+        builder.Services.AddScoped<FolderPaths>();
         builder.Services.AddScoped<MusicCommands>();
         // The hub listens to the link before the link opens
         builder.Services.AddHostedService(services => services.GetRequiredService<PlayerHub>());

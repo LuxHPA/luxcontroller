@@ -18,10 +18,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             <div class="shelves">
                 @foreach (HomeShelf shelf in _shelves.Where(shelf => shelf.Items.Count > 0))
                 {
-                    <Shelf @key="shelf.Section" TItem="MusicItem" Title="@L[LibraryLayout.TextKey(shelf.Section)]" Href="@Href(shelf.Section)" Items="shelf.Items"
-                           Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(drop.Items.Rows.Select(row => shelf.Items[row]).ToList())))">
-                        <ItemCover Item="context" />
-                    </Shelf>
+                    <ItemShelf @key="shelf.Section" Title="@L[LibraryLayout.TextKey(shelf.Section)]" Href="@Href(shelf.Section)" Shown="shelf.Items" />
                 }
             </div>
         </ScrollArea>
@@ -173,16 +170,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         LibrarySection.FavoriteAlbums => Addresses.FavoriteAlbums,
         _ => "playlists",
     };
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// The layout, which carries the actions out
-    /// </summary>
-    [CascadingParameter]
-    public MainLayout Layout { get; set; } = default!;
 
     #endregion
 

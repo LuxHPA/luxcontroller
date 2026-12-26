@@ -1,0 +1,22 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/favorites"
+@page "/favorites/folders/{*Folder}"
+
+@* The favorites of the music server and the folders in them *@
+<Catalog Root="favorites" Folder="@Folder" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The reference on the music server of the folder open
+    /// </summary>
+    [Parameter]
+    public string? Folder { get; set; }
+
+    #endregion
+}

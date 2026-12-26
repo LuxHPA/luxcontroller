@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@using LuxIcon = LuxHPA.Design.Icons.LuxIcon
+@using LuxHPA.Design.Player
 
 @* The menu of an item, or of all those selected when it is one of them: what plays it, the playlists, where it leads, and at the end what deletes it *@
 @{ int group = 0; }
@@ -13,7 +13,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     {
         <LuxDivider />
     }
-    <LuxMenuItem @key="action" Icon="@Icon(action)" Danger="@(action == MusicAction.Delete)" OnClick="@(() => Selected is null ? Layout.Dialogs.RunAsync(action, Item) : Layout.Dialogs.RunAsync(action, Selected))">@L[MusicActions.TextKey(action)]</LuxMenuItem>
+    <LuxMenuItem @key="action" Icon="@MusicIcons.Of(action)" Danger="@(action == MusicAction.Delete)" OnClick="@(() => Selected is null ? Layout.Dialogs.RunAsync(action, Item) : Layout.Dialogs.RunAsync(action, Selected))">@L[MusicActions.TextKey(action)]</LuxMenuItem>
+}
+@if (Remove.HasDelegate)
+{
+    <LuxDivider />
+    <LuxMenuItem Icon="LuxIcons.Delete" Danger OnClick="Remove">@L["player.remove"]</LuxMenuItem>
 }
 
 @code {
@@ -33,27 +38,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         _ => 1,
     };
 
-    /// <summary>
-    /// The icon of an action
-    /// </summary>
-    /// <param name="action">The action</param>
-    /// <returns>The icon</returns>
-    private static LuxIcon Icon(MusicAction action) => action switch
-    {
-        MusicAction.PlayNow => LuxIcons.Play,
-        MusicAction.PlayShuffled => LuxIcons.Shuffle,
-        MusicAction.PlayNext => LuxIcons.PlayNext,
-        MusicAction.AddToQueue => LuxIcons.AddToQueue,
-        MusicAction.StartRadio => LuxIcons.StartRadio,
-        MusicAction.AddToPlaylist => LuxIcons.AddToPlaylist,
-        MusicAction.GoToAlbum => LuxIcons.GoToAlbum,
-        MusicAction.GoToArtist => LuxIcons.GoToArtist,
-        MusicAction.Info => LuxIcons.Info,
-        MusicAction.Rename => LuxIcons.Edit,
-        MusicAction.Delete => LuxIcons.Delete,
-        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
-    };
-
     #endregion
 
     #region Properties
@@ -69,6 +53,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     [Parameter]
     public Func<Task<List<MusicItem>>>? Selected { get; set; }
+
+    /// <summary>
+    /// Removes the item, or those selected, from the playlist of the page; elsewhere there is none
+    /// </summary>
+    [Parameter]
+    public EventCallback Remove { get; set; }
 
     /// <summary>
     /// The layout, which carries the actions out

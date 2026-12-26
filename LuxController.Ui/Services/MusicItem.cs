@@ -12,10 +12,10 @@ namespace LuxController.Ui.Services;
 /// </summary>
 /// <param name="Ref">Its reference on the music server</param>
 /// <param name="Title">Its title</param>
-/// <param name="Href">The address of its page</param>
+/// <param name="Href">The address of its page; <see langword="null"/> for what has none, as a track</param>
 /// <param name="Icon">What stands in its image while there is none</param>
 /// <param name="Actions">The actions of its menu, in their order</param>
-public sealed record MusicItem(string Ref, string Title, string Href, LuxIcon Icon, IReadOnlyList<MusicAction> Actions)
+public sealed record MusicItem(string Ref, string Title, string? Href, LuxIcon Icon, IReadOnlyList<MusicAction> Actions)
 {
     #region Properties
 
@@ -48,6 +48,16 @@ public sealed record MusicItem(string Ref, string Title, string Href, LuxIcon Ic
     /// The album it is, for the actions of an album
     /// </summary>
     public Album? Album { get; init; }
+
+    /// <summary>
+    /// The track it is, for the actions of a track and the columns of a table
+    /// </summary>
+    public Track? Track { get; init; }
+
+    /// <summary>
+    /// It is the title of the items after it, which neither opens nor plays
+    /// </summary>
+    public bool Heading { get; init; }
 
     /// <summary>
     /// The playlist it is, for the actions of a playlist

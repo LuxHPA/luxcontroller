@@ -1,0 +1,65 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject BrowserSession Session
+@inject MusicItems Items
+
+@* The whole of a shelf under the tracks of an album *@
+<MusicPage Title="@(_title ?? L["player.library.albums"])">
+    @if (Session.Info is ControlInfo info && Ref is not null)
+    {
+        <MusicList Source="@((info, List, Ref))" Read="ReadAsync" Label="@L["player.library.albums"]" Covers />
+    }
+</MusicPage>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The title; <see langword="null"/> until the albums are read
+    /// </summary>
+    private string? _title;
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads albums, with the title of their shelf
+    /// </summary>
+    /// <param name="offset">The index of the first album</param>
+    /// <param name="count">The albums at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The albums</returns>
+    private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
+    {
+        AlbumShelf shelf = await this.Session.Reader.ShelfAsync(this.Ref!, this.List, offset, count, cancellation);
+
+        if (offset == 0)
+        {
+            this._title = shelf.Title(this.L);
+            this.StateHasChanged();
+        }
+        return MusicItems.Of(shelf.Albums, this.Items.Of);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// What the shelf shows, as <see cref="AlbumShelf.List"/> names it
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string List { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The reference of the album on the music server
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

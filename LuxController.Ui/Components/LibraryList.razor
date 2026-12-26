@@ -15,19 +15,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @if (_order is not null && Session.Info is ControlInfo info)
 {
     LibraryTools tools = LibraryTools.Of(List, info);
-    LibrarySort? sort = tools.Sort(_order);
+    LibrarySort? sort = tools.Sort(_order.Column);
+    bool tracks = List == "tracks";
+    List<LibrarySort> menu = tools.Sorts.Where(offered => !tracks || !TrackTable.ColumnSorts.Contains(offered)).ToList();
     string? filter = tools.Filtered && !string.IsNullOrWhiteSpace(Filter) ? Filter.Trim() : null;
-    <MusicList @ref="_list" Source="@((info, List, sort, filter))" Read="@((offset, count, cancellation) => ReadAsync(offset, count, sort, filter, cancellation))"
+    <MusicList @ref="_list" Source="@((info, List))" Arrangement="@((_order, filter))" FromEnd="_order.Descending" Read="@((offset, count, cancellation) => ReadAsync(offset, count, sort, filter, cancellation))"
                Index="@(tools.Indexed && filter is null ? cancellation => Session.Reader.IndexAsync(List, sort, cancellation) : null)"
-               Label="@L["player.library." + List]" Filtered="@(filter is not null)" Covers="Covers" RowHref="RowHref" Chosen="@Chosen">
+               Label="@L["player.library." + List]" Filtered="@(filter is not null)" Covers="Covers" RowHref="RowHref" Chosen="@Chosen"
+               Tracks="tracks" Sorts="tools.Sorts" Order="@(sort is null ? null : new TableOrder(sort.Value.ToString(), _order.Descending))" OrderChanged="OrderAsync">
         <Tools>
             @if (tools.Filtered)
             {
                 <SearchField Filter Placeholder="@L["list.filter"]" Value="@(Filter ?? string.Empty)" ValueChanged="FilterBy" />
             }
-            @if (tools.Sorts.Count > 1)
+            @if (menu.Count > (tracks ? 0 : 1))
             {
-                <OrderButton List="@List" Offered="tools.Sorts" Order="sort!.Value" OrderChanged="OrderAsync" />
+                <OrderButton List="@List" Offered="menu" Order="sort!.Value" OrderChanged="@(order => OrderAsync(new TableOrder(order.ToString())))" />
             }
             @if (List == "playlists")
             {
@@ -38,6 +41,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 @code {
+    #region Constants
+
+    /// <summary>
+    /// What the browser keeps before the name of an order that goes from the last item to the first
+    /// </summary>
+    private const char Descending = '-';
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -51,9 +63,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private string? _ordered;
 
     /// <summary>
-    /// The name of the order the browser keeps, empty for none; <see langword="null"/> until it is read
+    /// The order the browser keeps, without a name for none; <see langword="null"/> until it is read
     /// </summary>
-    private string? _order;
+    private TableOrder? _order;
 
     #endregion
 
@@ -83,7 +95,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
         if (this._ordered == this.List)
             return;
         this._ordered = this.List;
-        this._order = await this.Script.OrderAsync(this.List) ?? string.Empty;
+        string kept = await this.Script.OrderAsync(this.List) ?? string.Empty;
+        this._order = new TableOrder(kept.TrimStart(Descending), kept.StartsWith(Descending));
         this.StateHasChanged();
     }
 
@@ -106,6 +119,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         "albums" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageAlbum, cancellation, sort, filter), this.Items.Of),
         "genres" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageGenre, cancellation, sort, filter), this.Items.Of),
         "playlists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, cancellation, sort, filter), this.Items.Of),
+        "tracks" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageTrack, cancellation, sort, filter), track => this.Items.Of(track)),
         _ => throw new InvalidOperationException($"No list {this.List} in the library"),
     };
 
@@ -118,12 +132,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// Sorts the list, now and at the next visits
     /// </summary>
-    /// <param name="sort">The order</param>
+    /// <param name="order">The order</param>
     /// <returns>A task that completes when the browser keeps it</returns>
-    private Task OrderAsync(LibrarySort sort)
+    private Task OrderAsync(TableOrder order)
     {
-        this._order = sort.ToString();
-        return this.Script.KeepOrderAsync(this.List, this._order);
+        this._order = order;
+        return this.Script.KeepOrderAsync(this.List, order.Descending ? Descending + order.Column : order.Column);
     }
 
     /// <summary>

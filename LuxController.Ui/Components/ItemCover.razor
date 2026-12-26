@@ -3,53 +3,16 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@inherits SessionComponent
+@inherits ItemComponent
 
 @* An item on a cover, with its play and its menu; an album whose track plays has the light *@
-<CoverCell Href="@Item.Href" Title="@Item.Title" Subtitle="@(HideSubtitle ? null : Item.Subtitle)" Format="@Format" Images="@Addresses.Images(Item.ImageKey)" Icon="Item.Icon" Person="Item.Person"
-           Playing="_playing" Selected="Selected" OnSelect="OnSelect" OnPlay="@(() => Layout.Dialogs.RunAsync(MusicAction.PlayNow, Item))">
+<CoverCell Href="@(Item.Href!)" Title="@Item.Title" Subtitle="@(HideSubtitle ? null : Item.Subtitle)" Format="@Format" Images="@Addresses.Images(Item.ImageKey)" Icon="Item.Icon" Person="Item.Person"
+           Playing="Playing" Selected="Selected" OnSelect="OnSelect" OnPlay="@(() => Layout.Dialogs.RunAsync(MusicAction.PlayNow, Item))">
     <Menu><ItemActions Item="Item" Selected="Selection" /></Menu>
 </CoverCell>
 
 @code {
-    #region Fields
-
-    /// <summary>
-    /// The track that plays is of the album
-    /// </summary>
-    private bool _playing;
-
-    #endregion
-
-    #region Protected methods
-
-    /// <inheritdoc/>
-    protected override void OnParametersSet() => this._playing = this.Plays;
-
-    /// <inheritdoc/>
-    protected override void OnSessionChanged()
-    {
-        // The state of the player comes often, and a page has many covers
-        if (this.Plays == this._playing)
-            return;
-        this._playing = this.Plays;
-        this.StateHasChanged();
-    }
-
-    #endregion
-
     #region Properties
-
-    /// <summary>
-    /// Whether the track of the player is of the album now
-    /// </summary>
-    private bool Plays => this.Item.Album is not null && this.Session.Player?.Snapshot?.NowPlaying?.AlbumRef == this.Item.Ref;
-
-    /// <summary>
-    /// The item
-    /// </summary>
-    [Parameter, EditorRequired]
-    public MusicItem Item { get; set; } = default!;
 
     /// <summary>
     /// The line under the title is left out, where the page already says it
@@ -74,18 +37,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     [Parameter]
     public EventCallback OnSelect { get; set; }
-
-    /// <summary>
-    /// Reads the items selected, when it is one of more than one
-    /// </summary>
-    [Parameter]
-    public Func<Task<List<MusicItem>>>? Selection { get; set; }
-
-    /// <summary>
-    /// The layout, which carries the actions out
-    /// </summary>
-    [CascadingParameter]
-    public MainLayout Layout { get; set; } = default!;
 
     #endregion
 }

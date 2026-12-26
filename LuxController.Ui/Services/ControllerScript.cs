@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Design.Web.Components;
 using LuxHPA.Design.Web.Services;
 using Microsoft.JSInterop;
 
@@ -49,6 +50,19 @@ public sealed class ControllerScript : PageModule
     /// <param name="order">The name of the order</param>
     /// <returns>A task that completes when the browser keeps it</returns>
     public Task KeepOrderAsync(string list, string order) => this.RunAsync("keepOrder", list, order);
+
+    /// <summary>
+    /// The path of the folders to the page, which its entry of the history keeps
+    /// </summary>
+    /// <returns>The levels above the page; <see langword="null"/> before they are kept</returns>
+    public Task<PathLevel[]?> PathAsync() => this.AskAsync<PathLevel[]?>("path");
+
+    /// <summary>
+    /// Keeps the path of the folders to the page in its entry of the history
+    /// </summary>
+    /// <param name="path">The levels above the page</param>
+    /// <returns>A task that completes when the browser keeps it</returns>
+    public Task KeepPathAsync(IReadOnlyList<PathLevel> path) => this.RunAsync("keepPath", path);
 
     /// <summary>
     /// Puts the cursor after the text of the search field of the page

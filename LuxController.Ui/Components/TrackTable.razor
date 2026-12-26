@@ -1,0 +1,255 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@using LuxHPA.Design.Lists
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using System.Globalization
+
+@* The tracks of a list, in the columns of its page; the one that plays has the light *@
+<LuxTable @ref="_table" TItem="MusicItem" Label="@Label" Columns="_columns" Name="@(track => track.Title)" HideHeadings="@(Album is not null)"
+          Items="Album" Headings="_discs" ItemsProvider="@(Album is null ? ItemsProvider : null)" Number="@(Album is null ? null : track => track.Item.Track!.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty)"
+          Playing="@(track => track.Item.Ref.Length > 0 && track.Item.Ref == _playing)" Order="Order" OrderChanged="OrderChanged" Menu="Menu"
+          Selection="Selection" SelectionChanged="SelectionChanged" Run="Run" Remove="Remove" Moved="Moved" Carried="Carried" Dropped="Dropped" />
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The orders of the columns
+    /// </summary>
+    public static readonly IReadOnlyList<LibrarySort> ColumnSorts = [LibrarySort.Name, LibrarySort.Artist, LibrarySort.Album];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The table
+    /// </summary>
+    private LuxTable<MusicItem>? _table;
+
+    /// <summary>
+    /// The columns
+    /// </summary>
+    private IReadOnlyList<TableColumn<MusicItem>> _columns = [];
+
+    /// <summary>
+    /// The titles of the discs of an album, by the index of the first track of each
+    /// </summary>
+    private Dictionary<int, string> _discs = new Dictionary<int, string>();
+
+    /// <summary>
+    /// The reference of the track that plays
+    /// </summary>
+    private string? _playing;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Reads the tracks in view again, where they are
+    /// </summary>
+    /// <returns>A task that completes when they are drawn</returns>
+    public Task RefreshAsync() => this._table!.RefreshAsync();
+
+    /// <summary>
+    /// Reads the tracks again from the first
+    /// </summary>
+    /// <returns>A task that completes when they are drawn</returns>
+    public Task ResetAsync() => this._table!.ResetAsync();
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        this._playing = this.Track;
+        this._columns = this.Album is null
+            ?
+            [
+                new TableColumn<MusicItem>(this.L["music.sort.title"], this.Title) { Share = 0.36, Order = this.Offered(LibrarySort.Name) },
+                new TableColumn<MusicItem>(this.L["music.sort.artist"], this.Artist) { Share = 0.24, Rank = 1, Order = this.Offered(LibrarySort.Artist) },
+                new TableColumn<MusicItem>(this.L["music.sort.album"], this.AlbumTitle) { Rank = 2, Order = this.Offered(LibrarySort.Album) },
+                new TableColumn<MusicItem>(this.L["music.info.duration"], this.Duration) { Value = true },
+            ]
+            :
+            [
+                new TableColumn<MusicItem>(this.L["music.sort.title"], this.Title) { Share = 0.44 },
+                new TableColumn<MusicItem>(this.L["music.sort.artist"], this.Artist) { Rank = 1 },
+                new TableColumn<MusicItem>(this.L["music.info.duration"], this.Duration) { Value = true },
+            ];
+        this._discs = this.Album is null ? [] : this.Discs(this.Album);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        // The state of the player comes often, and a table has many rows
+        if (this.Track == this._playing)
+            return;
+        this._playing = this.Track;
+        this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The name of the order of a column, when the music server has it
+    /// </summary>
+    /// <param name="sort">The order</param>
+    /// <returns>The name; <see langword="null"/> for a column that does not sort</returns>
+    private string? Offered(LibrarySort sort) => this.Sorts.Contains(sort) ? sort.ToString() : null;
+
+    /// <summary>
+    /// The titles of the discs of an album
+    /// </summary>
+    /// <param name="tracks">The tracks of the album</param>
+    /// <returns>The titles, by the index of the first track of each</returns>
+    private Dictionary<int, string> Discs(IReadOnlyList<MusicItem> tracks)
+    {
+        Dictionary<int, string> titles = new Dictionary<int, string>();
+        DiscHeadings headings = new DiscHeadings();
+
+        headings.Start(tracks.Select(track => track.Track!.Disc).ToList());
+        for (int index = 0; index < tracks.Count; index++)
+        {
+            if (headings.Heads(tracks[index].Track!.Disc))
+                titles[index] = this.L["player.disc", tracks[index].Track!.Disc!.Value];
+        }
+        return titles;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The title of a track
+    /// </summary>
+    private RenderFragment<MusicItem> Title => track => @<text>@track.Title</text>;
+
+    /// <summary>
+    /// The artist of a track, a link to its page
+    /// </summary>
+    private RenderFragment<MusicItem> Artist => track => @<text>
+        @if (track.Subtitle is string artist)
+        {
+            <a class="quiet-link" href="@Addresses.Artist(track.Track!.ArtistRef, artist)" tabindex="-1">@artist</a>
+        }
+    </text>;
+
+    /// <summary>
+    /// The album of a track, a link to its page
+    /// </summary>
+    private RenderFragment<MusicItem> AlbumTitle => track => @<text>
+        @if (track.Track!.Album is string album)
+        {
+            <a class="quiet-link" href="@Addresses.Album(track.Track.AlbumRef, album)" tabindex="-1">@album</a>
+        }
+    </text>;
+
+    /// <summary>
+    /// The duration of a track
+    /// </summary>
+    private RenderFragment<MusicItem> Duration => track => @<text>@(track.Track!.Duration is double duration ? Formats.TrackTimeLabel(duration) : null)</text>;
+
+    /// <summary>
+    /// The reference of the track of the player now
+    /// </summary>
+    private string? Track => this.Session.Player?.Snapshot?.NowPlaying?.Ref;
+
+    /// <summary>
+    /// The name of the list
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The tracks of an album, numbered under the titles of its discs and drawn all at once; without them the table reads
+    /// <see cref="ItemsProvider"/>
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<MusicItem>? Album { get; set; }
+
+    /// <summary>
+    /// Reads a part of the list
+    /// </summary>
+    [Parameter]
+    public ItemsProviderDelegate<MusicItem>? ItemsProvider { get; set; }
+
+    /// <summary>
+    /// The orders the music server offers: the heading of the column of each sorts the table
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<LibrarySort> Sorts { get; set; } = [];
+
+    /// <summary>
+    /// The order of the list, when a column has it
+    /// </summary>
+    [Parameter]
+    public TableOrder? Order { get; set; }
+
+    /// <summary>
+    /// Raised with the order asked by a heading
+    /// </summary>
+    [Parameter]
+    public EventCallback<TableOrder> OrderChanged { get; set; }
+
+    /// <summary>
+    /// The menu of a track
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<ListItem<MusicItem>> Menu { get; set; } = default!;
+
+    /// <summary>
+    /// The tracks selected
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ListSelection Selection { get; set; } = default!;
+
+    /// <summary>
+    /// Raised when others are selected
+    /// </summary>
+    [Parameter]
+    public EventCallback SelectionChanged { get; set; }
+
+    /// <summary>
+    /// Plays a track, at a double click or Enter
+    /// </summary>
+    [Parameter]
+    public EventCallback<ListItem<MusicItem>> Run { get; set; }
+
+    /// <summary>
+    /// Removes the tracks selected, at Delete, where they can be
+    /// </summary>
+    [Parameter]
+    public EventCallback Remove { get; set; }
+
+    /// <summary>
+    /// Moves tracks to another place of the list, where they can be
+    /// </summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<RowMove>> Moved { get; set; }
+
+    /// <summary>
+    /// What follows the pointer while tracks are dragged; without it they are not
+    /// </summary>
+    [Parameter]
+    public Func<IReadOnlyList<MusicItem>, int, DragLabel>? Carried { get; set; }
+
+    /// <summary>
+    /// Raised when tracks are dropped on something else
+    /// </summary>
+    [Parameter]
+    public EventCallback<ListDrop> Dropped { get; set; }
+
+    #endregion
+}

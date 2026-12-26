@@ -1,0 +1,149 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/albums/{*Ref}"
+@using LuxHPA.Api.Client
+@using LuxHPA.Api.Json
+@inject BrowserSession Session
+@inject Formats Formats
+@inject MusicCommands Commands
+@inject MusicItems Items
+
+@* An album: its data and its actions, its tracks by disc, and under them the shelves of the other albums of its artist and of the similar ones *@
+<MusicPage Title="@(_album?.Title ?? L["pages.album"])">
+    @if (Session.Info is ControlInfo info && Ref is not null)
+    {
+        <MusicList Source="@((info, Ref))" Read="ReadAsync" Label="@(_album?.Title ?? L["pages.album"])" Tracks InAlbum Play="@(track => Commands.PlayFromAsync(_item!, track))">
+            <Header Context="selection">
+                <DetailHeader Author="@_album!.Artist" AuthorHref="@(_album.Artist is string artist ? Addresses.Artist(_album.ArtistRef, artist) : null)" Facts="_facts" Images="@Addresses.Images(_album.ImageKey)" Icon="_item!.Icon">
+                    <Actions><DetailActions Item="_item" Shown="s_shown" Selection="selection" /></Actions>
+                </DetailHeader>
+            </Header>
+            <Footer>
+                <div class="shelves">
+                    @foreach (AlbumShelf shelf in _shelves)
+                    {
+                        <ItemShelf @key="shelf.List" Title="@shelf.Title(L)" Href="@Addresses.AlbumShelf(_album!.Ref, shelf.List)" Shown="@shelf.Albums.Items.ConvertAll(Items.Of)" />
+                    }
+                </div>
+            </Footer>
+        </MusicList>
+    }
+</MusicPage>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The actions beside the play; the others are in the menu
+    /// </summary>
+    private static readonly MusicAction[] s_shown = [MusicAction.PlayShuffled, MusicAction.PlayNext, MusicAction.AddToQueue, MusicAction.AddToPlaylist, MusicAction.Info];
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The album, which comes with its tracks
+    /// </summary>
+    private Album? _album;
+
+    /// <summary>
+    /// The album with its actions
+    /// </summary>
+    private MusicItem? _item;
+
+    /// <summary>
+    /// The data beside the cover
+    /// </summary>
+    private IReadOnlyList<DetailFact> _facts = [];
+
+    /// <summary>
+    /// The shelves under the tracks
+    /// </summary>
+    private IReadOnlyList<AlbumShelf> _shelves = [];
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads tracks, with the album they are of
+    /// </summary>
+    /// <param name="offset">The index of the first track</param>
+    /// <param name="count">The tracks at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The tracks</returns>
+    private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
+    {
+        AlbumDetail detail = await this.Session.Reader.LibraryAsync("albums", this.Ref, offset, count, ApiJsonContext.Tolerant.AlbumDetail, cancellation);
+
+        if (offset == 0)
+        {
+            this._album = detail.Album;
+            this._item = this.Items.Of(detail.Album);
+            this._facts = [];
+            this._shelves = [];
+            this.StateHasChanged();
+            if (!detail.Album.FromService)
+            {
+                _ = this.AddAsync(async client => this._facts = Facts(AlbumHeading.Of(await client.AlbumInfoAsync(detail.Album.Ref, cancellation), this.Formats)), cancellation);
+                _ = this.AddAsync(async client => this._shelves = await client.ShelvesAsync(detail.Album, cancellation), cancellation);
+            }
+        }
+        return MusicItems.Of(detail.Tracks, track => this.Items.Of(track, detail.Album));
+    }
+
+    /// <summary>
+    /// Adds to the page what goes around the tracks; the page goes without it when it cannot be read
+    /// </summary>
+    /// <param name="read">Reads it</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>A task that completes when it is drawn</returns>
+    private async Task AddAsync(Func<MusicClient, Task> read, CancellationToken cancellation)
+    {
+        try
+        {
+            await read(this.Session.Reader);
+        }
+        catch (Exception error) when (SessionClient.IsUnanswered(error) || cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        this.StateHasChanged();
+    }
+
+    /// <summary>
+    /// The data beside the cover, those the music server has
+    /// </summary>
+    /// <param name="heading">The data</param>
+    /// <returns>The facts</returns>
+    private static List<DetailFact> Facts(AlbumHeading heading)
+    {
+        List<DetailFact> facts = new List<DetailFact>();
+
+        if (heading.Year is not null)
+            facts.Add(new DetailFact(heading.Year));
+        if (heading.Tracks is not null)
+            facts.Add(new DetailFact(heading.Tracks));
+        if (heading.Duration is not null)
+            facts.Add(new DetailFact(heading.Duration, true));
+        if (heading.Format is not null)
+            facts.Add(new DetailFact(heading.Format, true));
+        return facts;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The reference of the album on the music server
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

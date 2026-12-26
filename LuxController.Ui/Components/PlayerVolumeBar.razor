@@ -13,7 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 else if (Volume is { Kind: VolumeKind.Incremental, Value: null })
 {
-    <VolumeBar Muted="Volume.Muted" Stepped="StepAsync" Mute="MuteAsync" />
+    <VolumeBar Muted="Volume.Muted" Stepped="StepAsync" DownLabel="@L["player.volumeDown"]" UpLabel="@L["player.volumeUp"]" Mute="MuteAsync" />
 }
 else if (Volume.Kind != VolumeKind.Fixed)
 {

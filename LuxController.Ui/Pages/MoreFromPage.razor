@@ -1,0 +1,21 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/albums/artist-albums/{*Ref}"
+
+@* The other albums of the artist of an album *@
+<AlbumShelfPage List="@AlbumShelf.ARTIST_ALBUMS" Ref="@Ref" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The reference of the album on the music server
+    /// </summary>
+    [Parameter]
+    public string? Ref { get; set; }
+
+    #endregion
+}

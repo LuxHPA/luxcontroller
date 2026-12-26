@@ -54,6 +54,15 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     }
 
     /// <summary>
+    /// Plays an album or a playlist on the player chosen from one of its tracks on
+    /// </summary>
+    /// <param name="list">The album or the playlist</param>
+    /// <param name="track">The place of the track</param>
+    /// <returns>A task that completes when the music server took it or the failure is shown</returns>
+    public Task PlayFromAsync(MusicItem list, int track) =>
+        this.RunOnPlayerAsync(MusicActions.PlayFailedKey(ItemAction.PlayNow), (client, player) => client.PlayAsync(player, new ItemPlay(list.Ref, ItemAction.PlayNow, track), CancellationToken.None));
+
+    /// <summary>
     /// Adds the tracks of items at the end of a playlist, and confirms it
     /// </summary>
     /// <param name="playlist">The playlist</param>
@@ -89,6 +98,27 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     /// <returns>Whether the music server did it; otherwise the failure is shown</returns>
     public Task<bool> EditPlaylistAsync(Playlist playlist, PlaylistEdit edit) =>
         this.ChangePlaylistsAsync(client => client.EditPlaylistAsync(playlist.Ref, edit, CancellationToken.None));
+
+    /// <summary>
+    /// Moves or removes tracks of a playlist, whose name and whose place among the others stay
+    /// </summary>
+    /// <param name="isCurrent">Tells whether the tracks are still where the page shows them</param>
+    /// <param name="edit">The change</param>
+    /// <returns>Whether the music server did it; otherwise the failure is shown</returns>
+    public async Task<bool> EditTracksAsync(Func<Task<bool>> isCurrent, Func<MusicClient, Task> edit)
+    {
+        bool current = false;
+        bool done = await this.RunAsync(PlaylistFailure, async client =>
+        {
+            current = await isCurrent();
+            if (current)
+                await edit(client);
+        });
+
+        if (done && !current)
+            await toasts.ErrorAsync(texts[PlaylistFailure], texts["playlist.changed"]);
+        return done && current;
+    }
 
     /// <summary>
     /// Asks something to LuxDSP

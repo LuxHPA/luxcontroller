@@ -40,7 +40,23 @@ public static class Addresses
     /// </summary>
     /// <param name="albumRef">The reference of the album on the music server</param>
     /// <returns>The address</returns>
-    public static string Album(string albumRef) => $"album/{Uri.EscapeDataString(albumRef)}";
+    public static string Album(string albumRef) => $"albums/{Uri.EscapeDataString(albumRef)}";
+
+    /// <summary>
+    /// The page of an album, or the search for its title when the music server does not tell which one it is
+    /// </summary>
+    /// <param name="albumRef">The reference of the album on the music server; <see langword="null"/> for none</param>
+    /// <param name="title">Its title</param>
+    /// <returns>The address</returns>
+    public static string Album(string? albumRef, string title) => albumRef is null ? Search(title) : Album(albumRef);
+
+    /// <summary>
+    /// The page of the whole of a shelf of an album
+    /// </summary>
+    /// <param name="albumRef">The reference of the album on the music server</param>
+    /// <param name="list">What the shelf shows, as <see cref="LuxHPA.Api.Presentation.AlbumShelf.List"/> names it</param>
+    /// <returns>The address</returns>
+    public static string AlbumShelf(string albumRef, string list) => $"albums/{list}/{Uri.EscapeDataString(albumRef)}";
 
     /// <summary>
     /// The page of an artist
@@ -48,6 +64,14 @@ public static class Addresses
     /// <param name="artistRef">The reference of the artist on the music server</param>
     /// <returns>The address</returns>
     public static string Artist(string artistRef) => $"artist/{Uri.EscapeDataString(artistRef)}";
+
+    /// <summary>
+    /// The page of an artist, or the search for the name when the music server does not tell which one it is
+    /// </summary>
+    /// <param name="artistRef">The reference of the artist on the music server; <see langword="null"/> for none</param>
+    /// <param name="name">The name of the artist</param>
+    /// <returns>The address</returns>
+    public static string Artist(string? artistRef, string name) => artistRef is null ? Search(name) : Artist(artistRef);
 
     /// <summary>
     /// The page of a genre
@@ -61,7 +85,24 @@ public static class Addresses
     /// </summary>
     /// <param name="playlistRef">The reference of the playlist on the music server</param>
     /// <returns>The address</returns>
-    public static string Playlist(string playlistRef) => $"playlist/{Uri.EscapeDataString(playlistRef)}";
+    public static string Playlist(string playlistRef) => $"playlists/{Uri.EscapeDataString(playlistRef)}";
+
+    /// <summary>
+    /// The page of an online service
+    /// </summary>
+    /// <param name="serviceRef">The reference of the service on the music server</param>
+    /// <param name="name">Its name, which the music server tells only in the list of the services</param>
+    /// <returns>The address</returns>
+    public static string Service(string serviceRef, string? name) => $"services/{Uri.EscapeDataString(serviceRef)}{Named(name)}";
+
+    /// <summary>
+    /// The page of a folder
+    /// </summary>
+    /// <param name="root">The place of the navigation it is in: <c>favorites</c>, <c>services</c> or <c>radio</c></param>
+    /// <param name="folderRef">The reference of the folder on the music server</param>
+    /// <param name="name">Its name, which the music server tells only in the folder above</param>
+    /// <returns>The address</returns>
+    public static string Folder(string root, string folderRef, string? name) => $"{root}/folders/{Uri.EscapeDataString(folderRef)}{Named(name)}";
 
     /// <summary>
     /// The page of what a search finds
@@ -85,6 +126,17 @@ public static class Addresses
     /// <param name="side">The side of the square it is drawn in, in pixels of the page</param>
     /// <returns>The addresses</returns>
     public static IReadOnlyList<string> Images(string? key, double side = CoverSide) => key is null ? [] : [Image(key, side)];
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The part of an address with the name of its page
+    /// </summary>
+    /// <param name="name">The name; <see langword="null"/> for an address without it</param>
+    /// <returns>The part</returns>
+    private static string Named(string? name) => name is null ? string.Empty : $"?name={Uri.EscapeDataString(name)}";
 
     #endregion
 }

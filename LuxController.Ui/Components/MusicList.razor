@@ -12,13 +12,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject MusicCommands Commands
 @inject Formats Formats
 @inject MusicItems Items
+@inject NavigationManager Navigation
 
-@* A list of items of any length, covers or rows, with what stands above it, its letters, its selection, and what is said while it is read, when it is empty and when it failed *@
+@* A list of items of any length, covers, rows or tracks in a table, with what stands above it, its letters, its selection, and what is said while it is read, when it is empty and when it failed *@
 @if (Header is null)
 {
     @if (_selection.Count > 1)
     {
         @SelectionTools
+    }
+    else if (Path is not null)
+    {
+        @Path
     }
     else
     {
@@ -46,22 +51,35 @@ else
             {
                 @Nothing
             }
+            else if (Tracks)
+            {
+                <TrackTable @ref="_table" Label="@Label" Album="_album" ItemsProvider="ReadAsync" Sorts="Sorts" Order="Order" OrderChanged="OrderChanged"
+                            Selection="_selection" SelectionChanged="StateHasChanged" Run="RunAsync" Remove="@Removes(() => _selection.Rows)" Moved="Moved"
+                            Carried="@(Draggable ? Items.Carry : null)" Dropped="@(drop => Layout.DropAsync(drop, () => ReadAsync(drop.Items)))">
+                    <Menu><ItemActions Item="context.Item" Selected="@Selected(context.Index)" Remove="@Removes(() => _selection.Contains(context.Index) ? _selection.Rows : [context.Index])" /></Menu>
+                </TrackTable>
+            }
             else
             {
                 <MediaList @ref="_list" TItem="MusicItem" ItemsProvider="ReadAsync" Covers="Covers" Label="@Label" FirstChanged="@(first => _first = first)"
-                           Selection="@(Covers ? _selection : null)" SelectionChanged="StateHasChanged" Carried="@(Draggable ? Items.Carry : null)" Dropped="@(drop => Layout.DropAsync(drop, () => ReadAsync(drop.Items)))">
+                           Selection="@(RowHref is null ? _selection : null)" SelectionChanged="StateHasChanged" Run="RunAsync" Carried="@(Draggable ? Items.Carry : null)" Dropped="@(drop => Layout.DropAsync(drop, () => ReadAsync(drop.Items)))">
                     @if (Covers)
                     {
                         <ItemCover Item="context.Item" HideSubtitle="HideSubtitles" Format="@(context.Item.Format ?? _formats.GetValueOrDefault(context.Item.Ref))"
                                    Selected="@_selection.Contains(context.Index)" OnSelect="@(() => _selection.Toggle(context.Index))"
-                                   Selection="@(_selection.Count > 1 && _selection.Contains(context.Index) ? () => ReadAsync(_selection) : null)" />
+                                   Selection="@Selected(context.Index)" />
+                    }
+                    else if (RowHref is null)
+                    {
+                        <CatalogRow Item="context.Item" Selection="@Selected(context.Index)" OnOpen="@(() => Opened.InvokeAsync(context.Item))" />
                     }
                     else
                     {
-                        <MediaRow Href="@RowHref!(context.Item)" Text="@context.Item.Title" Images="@Addresses.Images(context.Item.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="context.Item.Icon" Person="context.Item.Person" Selected="@(context.Item.Ref == Chosen)" />
+                        <MediaRow Href="@RowHref(context.Item)" Text="@context.Item.Title" Images="@Addresses.Images(context.Item.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="context.Item.Icon" Person="context.Item.Person" Selected="@(context.Item.Ref == Chosen)" />
                     }
                 </MediaList>
             }
+            @Footer
         </ChildContent>
         <Aside>
             @if (_letters.Count > 0 && _items.Total > 0)
@@ -81,6 +99,16 @@ else
     private MediaList<MusicItem>? _list;
 
     /// <summary>
+    /// The table drawn, for a list of tracks
+    /// </summary>
+    private TrackTable? _table;
+
+    /// <summary>
+    /// The tracks of an album, which is read whole
+    /// </summary>
+    private List<MusicItem>? _album;
+
+    /// <summary>
     /// The items; <see langword="null"/> until the first ones are read
     /// </summary>
     private PagedItems? _items;
@@ -94,6 +122,11 @@ else
     /// What the list was read for
     /// </summary>
     private object? _source;
+
+    /// <summary>
+    /// The order and the filter the list was read with
+    /// </summary>
+    private object? _arrangement;
 
     /// <summary>
     /// Cancels the readings of a list that gives way to another
@@ -121,7 +154,7 @@ else
     private readonly Dictionary<string, string?> _formats = new Dictionary<string, string?>();
 
     /// <summary>
-    /// The first item, which says what can be done with all of them
+    /// The first item, which says whether all of them can be dragged
     /// </summary>
     private MusicItem? _sample;
 
@@ -135,21 +168,35 @@ else
     /// <summary>
     /// Reads the items again; the list stays where it is
     /// </summary>
+    /// <param name="keepSelection">The places selected still have the items they had</param>
     /// <returns>A task that completes when they are drawn, or the failure is</returns>
-    public async Task ReloadAsync()
+    public async Task ReloadAsync(bool keepSelection = false)
     {
-        this._selection.Clear();
+        if (!keepSelection)
+            this._selection.Clear();
         await this.LoadAsync();
-        if (this._list is not null && this._items?.Total > 0)
-            await this._list.RefreshAsync();
+        if (this._items?.Total > 0)
+            await Task.WhenAll(this._table?.RefreshAsync() ?? Task.CompletedTask, this._list?.RefreshAsync() ?? Task.CompletedTask);
     }
+
+    /// <summary>
+    /// Whether the music server still has the items at some places, as the list shows them
+    /// </summary>
+    /// <param name="places">The places</param>
+    /// <returns>Whether it does</returns>
+    public Task<bool> IsCurrentAsync(IEnumerable<int> places) => this._items!.IsCurrentAsync(places, CancellationToken.None);
 
     #endregion
 
     #region Protected methods
 
     /// <inheritdoc/>
-    protected override Task OnParametersSetAsync() => Equals(this.Source, this._source) ? Task.CompletedTask : this.StartAsync();
+    protected override Task OnParametersSetAsync()
+    {
+        if (!Equals(this.Source, this._source))
+            return this.StartAsync();
+        return Equals(this.Arrangement, this._arrangement) ? Task.CompletedTask : this.ArrangeAsync();
+    }
 
     #endregion
 
@@ -162,6 +209,7 @@ else
     private Task StartAsync()
     {
         this._source = this.Source;
+        this._arrangement = this.Arrangement;
         this._items = null;
         this._error = null;
         this._letters = [];
@@ -172,12 +220,25 @@ else
     }
 
     /// <summary>
+    /// Reads the list from its start in another order or with another filter; the one drawn stays until then
+    /// </summary>
+    /// <returns>A task that completes when the first items are drawn, or the failure is</returns>
+    private async Task ArrangeAsync()
+    {
+        this._arrangement = this.Arrangement;
+        this._selection.Clear();
+        await this.LoadAsync();
+        if (this._items?.Total > 0 && Equals(this._arrangement, this.Arrangement))
+            await Task.WhenAll(this._table?.ResetAsync() ?? Task.CompletedTask, this._list?.ResetAsync() ?? Task.CompletedTask);
+    }
+
+    /// <summary>
     /// Reads the first items and the letters
     /// </summary>
     /// <returns>A task that completes when they are drawn, or the failure is</returns>
     private async Task LoadAsync()
     {
-        PagedItems items = new PagedItems(this.Read);
+        PagedItems items = new PagedItems(this.Read, this.FromEnd);
 
         this._reading.Cancel();
         this._reading = new CancellationTokenSource();
@@ -185,12 +246,13 @@ else
         Task<List<IndexLetter>> letters = this.Index is null ? Task.FromResult<List<IndexLetter>>([]) : this.ReadLettersAsync(this.Index, cancellation);
         try
         {
-            List<MusicItem> first = await items.ReadAsync(0, 1, cancellation);
+            List<MusicItem> first = await items.ReadAsync(0, this.InAlbum ? int.MaxValue : 1, cancellation);
 
             this._letters = await letters;
             if (cancellation.IsCancellationRequested)
                 return;
             this._sample = first.FirstOrDefault();
+            this._album = this.InAlbum ? first : null;
             this._items = items;
             this._error = null;
         }
@@ -273,6 +335,43 @@ else
     }
 
     /// <summary>
+    /// What reads the items selected, for the menu of one of them
+    /// </summary>
+    /// <param name="index">The place of the item</param>
+    /// <returns>The reading; <see langword="null"/> for an item whose menu is for it alone</returns>
+    private Func<Task<List<MusicItem>>>? Selected(int index) => this._selection.Count > 1 && this._selection.Contains(index) ? () => this.ReadAsync(this._selection) : null;
+
+    /// <summary>
+    /// Plays an item of a row, or opens it
+    /// </summary>
+    /// <param name="row">The row</param>
+    /// <returns>A task that completes when the music server took it, the failure is shown or the page is open</returns>
+    private async Task RunAsync(ListItem<MusicItem> row)
+    {
+        if (this.Play is not null)
+        {
+            await this.Play(row.Index);
+        }
+        else if (row.Item.Href is string page)
+        {
+            await this.Opened.InvokeAsync(row.Item);
+            this.Navigation.NavigateTo(page);
+        }
+        else if (row.Item.Actions.Contains(MusicAction.PlayNow))
+        {
+            await this.Layout.Dialogs.RunAsync(MusicAction.PlayNow, row.Item);
+        }
+    }
+
+    /// <summary>
+    /// What removes items from the list, where they can be
+    /// </summary>
+    /// <param name="places">Tells the places of the items</param>
+    /// <returns>The callback; none for a list that is not edited</returns>
+    private EventCallback Removes(Func<IEnumerable<int>> places) =>
+        this.Remove is null ? default : EventCallback.Factory.Create(this, () => this.Remove(places().ToList()));
+
+    /// <summary>
     /// Reads the formats the music server tells apart; the albums go without them when they cannot be read
     /// </summary>
     /// <param name="albums">The albums in view</param>
@@ -305,9 +404,13 @@ else
     /// The actions on the items selected
     /// </summary>
     private RenderFragment SelectionTools => @<SelectionBar Selection="_selection" SelectionChanged="StateHasChanged">
-        @foreach (MusicAction action in _sample!.Actions.Where(MusicActions.TakesMany))
+        @foreach (MusicAction action in _items!.Known(_selection).SelectMany(item => item.Actions).Distinct().Where(MusicActions.TakesMany).Order())
         {
             <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => Layout.Dialogs.RunAsync(action, () => ReadAsync(_selection)))">@L[MusicActions.TextKey(action)]</LuxButton>
+        }
+        @if (Remove is not null)
+        {
+            <LuxButton Appearance="LuxButtonAppearance.GhostSmall" OnClick="@Removes(() => _selection.Rows)">@L["player.remove"]</LuxButton>
         }
     </SelectionBar>;
 
@@ -322,10 +425,22 @@ else
     private bool Draggable => this._sample?.Actions.Contains(MusicAction.AddToPlaylist) == true;
 
     /// <summary>
-    /// What the list is read for, as its order and its filter: another one starts another reading
+    /// What the list is read for: another one starts another list
     /// </summary>
     [Parameter, EditorRequired]
     public object Source { get; set; } = default!;
+
+    /// <summary>
+    /// The order and the filter of the list: with others it is read again from its start
+    /// </summary>
+    [Parameter]
+    public object? Arrangement { get; set; }
+
+    /// <summary>
+    /// The list goes from its last item to its first
+    /// </summary>
+    [Parameter]
+    public bool FromEnd { get; set; }
 
     /// <summary>
     /// Reads items from an offset, at most as many as asked
@@ -364,7 +479,8 @@ else
     public bool HideSubtitles { get; set; }
 
     /// <summary>
-    /// The address a row opens
+    /// The address opened by a row of the list beside a detail; the rows of a catalog, each with its own page or its play,
+    /// have none
     /// </summary>
     [Parameter]
     public Func<MusicItem, string>? RowHref { get; set; }
@@ -376,10 +492,76 @@ else
     public string? Chosen { get; set; }
 
     /// <summary>
+    /// The items are tracks, in a table
+    /// </summary>
+    [Parameter]
+    public bool Tracks { get; set; }
+
+    /// <summary>
+    /// The tracks are those of an album, which has them numbered under its discs
+    /// </summary>
+    [Parameter]
+    public bool InAlbum { get; set; }
+
+    /// <summary>
+    /// The orders the music server offers for the tracks
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<LibrarySort> Sorts { get; set; } = [];
+
+    /// <summary>
+    /// The order of the tracks, when a column has it
+    /// </summary>
+    [Parameter]
+    public TableOrder? Order { get; set; }
+
+    /// <summary>
+    /// Raised with the order asked by the heading of a column
+    /// </summary>
+    [Parameter]
+    public EventCallback<TableOrder> OrderChanged { get; set; }
+
+    /// <summary>
+    /// Plays the list from a place on, for an album or a playlist; without it a row plays alone
+    /// </summary>
+    [Parameter]
+    public Func<int, Task>? Play { get; set; }
+
+    /// <summary>
+    /// Raised with an item whose page a row opens, before it is
+    /// </summary>
+    [Parameter]
+    public EventCallback<MusicItem> Opened { get; set; }
+
+    /// <summary>
+    /// Removes the tracks at some places, for a playlist that is edited
+    /// </summary>
+    [Parameter]
+    public Func<IReadOnlyList<int>, Task>? Remove { get; set; }
+
+    /// <summary>
+    /// Moves tracks to another place, for a playlist that is edited
+    /// </summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<RowMove>> Moved { get; set; }
+
+    /// <summary>
     /// What stands above a list without a head, in the row that gives way to the actions on the items selected
     /// </summary>
     [Parameter]
     public RenderFragment? Tools { get; set; }
+
+    /// <summary>
+    /// The path to the list, in the place of the tools
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Path { get; set; }
+
+    /// <summary>
+    /// What stands under the list and scrolls with it
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
 
     /// <summary>
     /// The head of the list, which scrolls with it; it takes the actions on the items selected, while there are

@@ -5,6 +5,7 @@ using LuxController.Ui.Localization;
 using LuxHPA.Api;
 using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Icons;
+using LuxHPA.Design.Player;
 using LuxHPA.Design.Web.Components;
 using Microsoft.Extensions.Localization;
 
@@ -65,6 +66,41 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     };
 
     /// <summary>
+    /// The item of a track
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <param name="album">The album whose page shows it, which says the artist by itself; <see langword="null"/> elsewhere</param>
+    /// <returns>The item</returns>
+    public MusicItem Of(Track track, Album? album = null) => new MusicItem(track.Ref, track.Title, null, LuxIcons.TrackPlaceholder, MusicActions.Of(track, session.Info))
+    {
+        Subtitle = album is null || track.Artist != album.Artist ? track.Artist : null,
+        ImageKey = track.ImageKey ?? album?.ImageKey,
+        Track = track,
+    };
+
+    /// <summary>
+    /// The item of an online service
+    /// </summary>
+    /// <param name="service">The service</param>
+    /// <returns>The item</returns>
+    public static MusicItem Of(Service service) => new MusicItem(service.Ref, service.Name, Addresses.Service(service.Ref, service.Name), LuxIcons.Services, []);
+
+    /// <summary>
+    /// The item of an item of a catalog, which can stand for an album of the library
+    /// </summary>
+    /// <param name="item">The item</param>
+    /// <param name="root">The place of the navigation the catalog is in</param>
+    /// <returns>The item</returns>
+    public MusicItem Of(CatalogItem item, string root) => item.Album is not null
+        ? this.Of(item.Album)
+        : new MusicItem(item.Ref, item.Title, item.Kind == CatalogKind.Folder ? Addresses.Folder(root, item.Ref, item.Title) : null, MusicIcons.Of(item.Kind), MusicActions.Of(item))
+        {
+            Subtitle = item.Subtitle,
+            ImageKey = item.ImageKey,
+            Heading = item.Kind == CatalogKind.Section,
+        };
+
+    /// <summary>
     /// A page of items
     /// </summary>
     /// <param name="page">The page as LuxDSP gave it</param>
@@ -80,7 +116,7 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     /// <param name="count">How many they are</param>
     /// <returns>The label</returns>
     public DragLabel Carry(IReadOnlyList<MusicItem> items, int count) =>
-        new DragLabel(items[0].Title, count == 1 ? items[0].Subtitle ?? string.Empty : texts["list.dragged", count], items.SelectMany(item => Addresses.Images(item.ImageKey)).ToList());
+        new DragLabel(items[0].Title, count == 1 ? items[0].Subtitle ?? items[0].Track?.Artist ?? string.Empty : texts["list.dragged", count], items.SelectMany(item => Addresses.Images(item.ImageKey)).ToList());
 
     #endregion
 }

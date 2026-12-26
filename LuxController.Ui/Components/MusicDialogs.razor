@@ -12,7 +12,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @* Carries out the actions of the items; those that ask something first do it in a dialog *@
 <PlaylistPicker @ref="_picker" Create="CreatePlaylistAsync" />
 
-<ConfirmDialog @ref="_nameDialog" Title="@_nameTitle" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_nameConfirm" ConfirmDisabled="@string.IsNullOrWhiteSpace(_name)" Loading="_running" Confirmed="NameAsync">
+<ConfirmDialog @ref="_nameDialog" Closable Title="@_nameTitle" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_nameConfirm" ConfirmDisabled="@string.IsNullOrWhiteSpace(_name)" Loading="_running" Confirmed="NameAsync">
     <LuxTextInput Label="@L["player.name"]" AutoComplete="off" Autofocus Immediate @bind-Value="_name" @onkeydown="@(key => key.Key == "Enter" ? NameAsync() : Task.CompletedTask)" />
 </ConfirmDialog>
 
@@ -110,17 +110,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// Carries out an action, or opens the dialog that asks what it needs
     /// </summary>
     /// <param name="action">The action</param>
-    /// <param name="read">Reads the items, one at least, in their order: those selected in a long list can be still to read</param>
+    /// <param name="read">Reads the items, in their order: those selected in a long list can be still to read, and the ones without the action are left out</param>
     /// <returns>A task that completes when the action is done, or its dialog is open</returns>
     public async Task RunAsync(MusicAction action, Func<Task<List<MusicItem>>> read)
     {
         List<MusicItem> items = [];
 
-        if (!await this.Commands.RunAsync("player.browseFailed", async _ => items = await read()))
+        if (!await this.Commands.RunAsync("player.browseFailed", async _ => items = (await read()).Where(item => item.Actions.Contains(action)).ToList()))
             return;
-        if (MusicActions.Plays(action) is ItemAction played)
+        if (MusicActions.Plays(action) is ItemAction way)
         {
-            await this.Commands.PlayAsync(items, played);
+            await this.Commands.PlayAsync(items, way);
             return;
         }
         switch (action)
@@ -128,9 +128,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
             case MusicAction.AddToPlaylist:
                 await this._picker!.ShowAsync(items);
                 break;
+            case MusicAction.GoToAlbum:
+                Track played = items[0].Track!;
+                this.Navigation.NavigateTo(Addresses.Album(played.AlbumRef, played.Album ?? played.Title));
+                break;
+            case MusicAction.GoToArtist when items[0].Track is Track track:
+                this.Navigation.NavigateTo(Addresses.Artist(track.ArtistRef, track.Artist ?? track.Title));
+                break;
             case MusicAction.GoToArtist:
                 Album album = items[0].Album!;
-                this.Navigation.NavigateTo(album.ArtistRef is string artist ? Addresses.Artist(artist) : Addresses.Search(album.Artist ?? album.Title));
+                this.Navigation.NavigateTo(Addresses.Artist(album.ArtistRef, album.Artist ?? album.Title));
                 break;
             case MusicAction.Info:
                 await this.ShowInfoAsync(items[0]);
@@ -193,10 +200,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private Task NameAsync() => string.IsNullOrWhiteSpace(this._name) ? Task.CompletedTask : this.FinishAsync(this._nameDialog!, () => this._named(this._name.Trim()));
 
     /// <summary>
-    /// Deletes the playlist
+    /// Deletes the playlist; its page, when it is the one open, gives way to the playlists
     /// </summary>
     /// <returns>A task that completes when the dialog is closed or the failure is shown</returns>
-    private Task DeleteAsync() => this.FinishAsync(this._deleteDialog!, () => this.Commands.EditPlaylistAsync(this._playlist!, new PlaylistEdit.Delete()));
+    private Task DeleteAsync() => this.FinishAsync(this._deleteDialog!, async () =>
+    {
+        bool deleted = await this.Commands.EditPlaylistAsync(this._playlist!, new PlaylistEdit.Delete());
+
+        if (deleted && new Uri(this.Navigation.Uri).AbsolutePath == this.Navigation.ToAbsoluteUri(Addresses.Playlist(this._playlist!.Ref)).AbsolutePath)
+            this.Navigation.NavigateTo("playlists", replace: true);
+        return deleted;
+    });
 
     /// <summary>
     /// Does what a dialog confirmed, and closes it

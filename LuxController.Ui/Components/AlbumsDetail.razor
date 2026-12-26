@@ -13,21 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <MusicList Source="@((info, List, Ref))" Read="ReadAsync" Label="@L["player.library.albums"]" Covers HideSubtitles="@(List == "artists")">
         <Header Context="selection">
             <DetailHeader Title="@(InPane ? _item!.Title : null)" Images="@Addresses.Images(_item!.ImageKey)" Icon="_item.Icon" Person="_item.Person">
-                <Actions>
-                    @if (selection is not null)
-                    {
-                        @selection
-                    }
-                    else
-                    {
-                        <ChipButton Side="LuxFrame.Wide.FootChip" Icon="LuxIcons.Play" OnClick="@(() => RunAsync(MusicAction.PlayNow))">@L[MusicActions.TextKey(MusicAction.PlayNow)]</ChipButton>
-                        @foreach (MusicAction action in s_shown.Where(_item.Actions.Contains))
-                        {
-                            <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => RunAsync(action))">@L[MusicActions.TextKey(action)]</LuxButton>
-                        }
-                        <MoreMenu Of="@_item.Title"><ItemActions Item="_item" /></MoreMenu>
-                    }
-                </Actions>
+                <Actions><DetailActions Item="_item" Shown="s_shown" Selection="selection" /></Actions>
             </DetailHeader>
         </Header>
     </MusicList>
@@ -82,13 +68,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         return MusicItems.Of(albums, this.Items.Of);
     }
 
-    /// <summary>
-    /// Carries out an action on the artist or on the genre
-    /// </summary>
-    /// <param name="action">The action</param>
-    /// <returns>A task that completes when it is done</returns>
-    private Task RunAsync(MusicAction action) => this.Layout.Dialogs.RunAsync(action, this._item!);
-
     #endregion
 
     #region Properties
@@ -116,12 +95,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     [Parameter]
     public EventCallback<string> TitleChanged { get; set; }
-
-    /// <summary>
-    /// The layout, which carries the actions out
-    /// </summary>
-    [CascadingParameter]
-    public MainLayout Layout { get; set; } = default!;
 
     #endregion
 }

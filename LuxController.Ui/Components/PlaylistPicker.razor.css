@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-.playlists { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--lux-space-8)); }
-.playlist { display: flex; flex: none; align-items: center; gap: var(--lux-space-12); width: 100%; height: var(--lux-row-media); padding: 0 var(--lux-space-8); border: 0; border-radius: var(--lux-radius-5); background: none; color: var(--lux-text-1); font: var(--lux-type-item); text-align: start; cursor: pointer; }
+.playlists { display: flex; flex-direction: column; }
+.playlist { display: flex; flex: none; align-items: center; gap: var(--lux-space-12); width: 100%; height: var(--lux-row-media); padding: 0 var(--lux-space-24); border: 0; background: none; color: var(--lux-text-1); font: var(--lux-type-item); text-align: start; cursor: pointer; }
 .playlist > ::deep .cover, .new { flex: none; width: 36px; height: 36px; }
 .new { display: grid; place-items: center; color: var(--lux-text-2); }
 .name { flex: 1 1 auto; min-width: 0; }

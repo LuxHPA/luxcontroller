@@ -1,0 +1,49 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@* The actions of the item a page is of, along its cover: the play, those the page shows and the ⋮ with all of them; the actions on the items selected in its list take their place *@
+@if (Selection is not null)
+{
+    @Selection
+}
+else
+{
+    <ChipButton Side="LuxFrame.Wide.FootChip" Icon="LuxIcons.Play" OnClick="@(() => Layout.Dialogs.RunAsync(MusicAction.PlayNow, Item))">@L[MusicActions.TextKey(MusicAction.PlayNow)]</ChipButton>
+    @foreach (MusicAction action in Shown.Where(Item.Actions.Contains))
+    {
+        <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => Layout.Dialogs.RunAsync(action, Item))">@L[MusicActions.TextKey(action)]</LuxButton>
+    }
+    <MoreMenu Of="@Item.Title"><ItemActions Item="Item" /></MoreMenu>
+}
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The item
+    /// </summary>
+    [Parameter, EditorRequired]
+    public MusicItem Item { get; set; } = default!;
+
+    /// <summary>
+    /// The actions beside the play, as far as the item has them
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MusicAction> Shown { get; set; } = [];
+
+    /// <summary>
+    /// The actions on the items selected, while there are
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Selection { get; set; }
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

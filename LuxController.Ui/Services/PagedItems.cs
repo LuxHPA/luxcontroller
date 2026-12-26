@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxHPA.Api;
+using LuxHPA.Design.Lists;
 
 namespace LuxController.Ui.Services;
 
@@ -9,7 +10,8 @@ namespace LuxController.Ui.Services;
 /// A list read a page at a time, only where it is looked at; the pages read stay until the list is left
 /// </summary>
 /// <param name="read">Reads items from an offset, at most as many as asked</param>
-public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<MusicItem>>> read)
+/// <param name="fromEnd">The list goes from its last item to its first</param>
+public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<MusicItem>>> read, bool fromEnd = false)
 {
     #region Constants
 
@@ -46,7 +48,7 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
         {
             if (!this._pages.TryGetValue(page, out List<MusicItem>? known))
             {
-                Page<MusicItem> answer = await read(page * PageSize, PageSize, cancellation);
+                Page<MusicItem> answer = await this.ReadPageAsync(page, cancellation);
                 known = answer.Items;
                 this._pages[page] = known;
                 this.Total = answer.Total;
@@ -56,6 +58,61 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
                 break;
         }
         return items;
+    }
+
+    /// <summary>
+    /// The items already read among those at some places
+    /// </summary>
+    /// <param name="selection">The places</param>
+    /// <returns>The items</returns>
+    public IEnumerable<MusicItem> Known(ListSelection selection) =>
+        this._pages.SelectMany(page => page.Value.Where((_, index) => selection.Contains(page.Key * PageSize + index)));
+
+    /// <summary>
+    /// Whether the list still has the items read around some places: whoever else edits it leaves its places to other items
+    /// </summary>
+    /// <param name="places">The places</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>Whether it does</returns>
+    public async Task<bool> IsCurrentAsync(IEnumerable<int> places, CancellationToken cancellation)
+    {
+        foreach (int page in places.Select(place => place / PageSize).Distinct().ToList())
+        {
+            Page<MusicItem> now = await this.ReadPageAsync(page, cancellation);
+            if (now.Total != this.Total || (this._pages.TryGetValue(page, out List<MusicItem>? known) && !now.Items.Select(item => item.Ref).SequenceEqual(known.Select(item => item.Ref))))
+                return false;
+        }
+        return true;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads a page. From the end, its items are where the length of the list puts them, which the first reading asks and
+    /// each answer confirms
+    /// </summary>
+    /// <param name="page">The place of the page</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The page</returns>
+    private async Task<Page<MusicItem>> ReadPageAsync(int page, CancellationToken cancellation)
+    {
+        int offset = page * PageSize;
+
+        if (!fromEnd)
+            return await read(offset, PageSize, cancellation);
+
+        int total = this.Total > 0 ? this.Total : (await read(0, 1, cancellation)).Total;
+        while (true)
+        {
+            int end = Math.Max(0, total - offset);
+            int first = Math.Max(0, end - PageSize);
+            Page<MusicItem> answer = await read(first, Math.Max(1, end - first), cancellation);
+            if (answer.Total == total || answer.Total == 0)
+                return new Page<MusicItem>(offset, answer.Total, end == 0 ? [] : answer.Items.AsEnumerable().Reverse().ToList());
+            total = answer.Total;
+        }
     }
 
     #endregion

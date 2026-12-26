@@ -21,6 +21,16 @@ export function keepOrder(list, name) {
   localStorage.setItem(`librarySort.${list}`, name);
 }
 
+/** The path of the folders to the page, kept in its entry of the history; null before it is. */
+export function path() {
+  return history.state?.path ?? null;
+}
+
+/** Keeps the path of the folders to the page. */
+export function keepPath(levels) {
+  history.replaceState({ ...history.state, path: levels }, '');
+}
+
 /** Puts the cursor after the text of the search field. */
 export function continueSearch() {
   const field = searchField();
