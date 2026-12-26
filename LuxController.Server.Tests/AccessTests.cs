@@ -13,7 +13,7 @@ public sealed class AccessTests
     #region Public methods
 
     /// <summary>
-    /// The pages, their files, the WebSocket of their circuits and the images are served to the home network, and refused
+    /// The pages, their files, the WebSocket of their circuits, the images and the health are served to the home network, and refused
     /// to a public address and through a proxy
     /// </summary>
     /// <param name="path">The address asked</param>
@@ -21,6 +21,7 @@ public sealed class AccessTests
     [Theory]
     [InlineData("/", HttpStatusCode.OK)]
     [InlineData("/_content/LuxHPA.Design.Web/ui.css", HttpStatusCode.OK)]
+    [InlineData("/api/health", HttpStatusCode.OK)]
     [InlineData("/_blazor", HttpStatusCode.BadRequest)]
     [InlineData("/images/cover?size=300", HttpStatusCode.ServiceUnavailable)]
     public async Task ServesTheHomeNetworkOnly(string path, HttpStatusCode served)

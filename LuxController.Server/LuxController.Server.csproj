@@ -4,9 +4,11 @@
     <AssemblyName>luxcontroller</AssemblyName>
     <RootNamespace>LuxController.Server</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
     <!-- The server runs on small computers too: the workstation collector keeps the memory of the circuits low. -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
+  <Import Project="..\..\luxdesign\LuxHPA.Web.Hosting\ServerApp.props" />
 
   <ItemGroup>
     <ProjectReference Include="..\LuxController.Ui\LuxController.Ui.csproj" />

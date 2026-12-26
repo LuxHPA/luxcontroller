@@ -29,6 +29,7 @@ public sealed class StartupConfig
             DataDirectory = Environment.GetEnvironmentVariable("LUXCONTROLLER_DATA_DIR") ?? "data",
             LuxDsp = luxDsp is null ? null : LuxDspAddress.Parse(luxDsp)?.Root
                 ?? throw new InvalidOperationException("LUXCONTROLLER_LUXDSP must be a host and a port such as 192.168.1.10:8790"),
+            ExitOnStdinClose = EnvironmentVariables.Switch("LUXCONTROLLER_EXIT_ON_STDIN_CLOSE"),
         };
     }
 
@@ -50,6 +51,11 @@ public sealed class StartupConfig
     /// The address of LuxDSP until the settings hold a choice, or <see langword="null"/> for the one found on the network
     /// </summary>
     public required Uri? LuxDsp { get; init; }
+
+    /// <summary>
+    /// Stops the server when its standard input closes, as the tray app that starts it as a child process asks
+    /// </summary>
+    public bool ExitOnStdinClose { get; init; }
 
     #endregion
 }
