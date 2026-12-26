@@ -9,15 +9,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @{ int group = 0; }
 @foreach (MusicAction action in Selected is null ? Item.Actions : Item.Actions.Where(MusicActions.TakesMany))
 {
-    @if (group != (group = Group(action)) && action != Item.Actions[0])
+    @if (group > 0 && Group(action) > group)
     {
         <LuxDivider />
     }
+    group = Math.Max(group, Group(action));
     <LuxMenuItem @key="action" Icon="@MusicIcons.Of(action)" Danger="@(action == MusicAction.Delete)" OnClick="@(() => Selected is null ? Layout.Dialogs.RunAsync(action, Item) : Layout.Dialogs.RunAsync(action, Selected))">@L[MusicActions.TextKey(action)]</LuxMenuItem>
 }
 @if (Remove.HasDelegate)
 {
-    <LuxDivider />
+    @if (group > 0)
+    {
+        <LuxDivider />
+    }
     <LuxMenuItem Icon="LuxIcons.Delete" Danger OnClick="Remove">@L["player.remove"]</LuxMenuItem>
 }
 
@@ -55,7 +59,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     public Func<Task<List<MusicItem>>>? Selected { get; set; }
 
     /// <summary>
-    /// Removes the item, or those selected, from the playlist of the page; elsewhere there is none
+    /// Removes the item, or those selected, from the playlist or the queue that shows it; elsewhere there is none
     /// </summary>
     [Parameter]
     public EventCallback Remove { get; set; }

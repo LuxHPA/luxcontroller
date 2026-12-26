@@ -4,90 +4,68 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @page "/"
-@inherits SessionComponent
+@inherits ReadComponent<List<HomeShelf>>
 @using LuxHPA.Api.Client
 @using LuxHPA.Api.Json
-@inject MusicCommands Commands
 @inject MusicItems Items
 
 @* The shelves of the music of the player chosen, each with the way to its whole list; those with nothing are left out *@
 <MusicPage Title="@L["tabs.home"]">
-    @if (_shelves.Any(shelf => shelf.Items.Count > 0))
+    @if (Error is not null)
     {
-        <ScrollArea>
-            <div class="shelves">
-                @foreach (HomeShelf shelf in _shelves.Where(shelf => shelf.Items.Count > 0))
-                {
-                    <ItemShelf @key="shelf.Section" Title="@L[LibraryLayout.TextKey(shelf.Section)]" Href="@Href(shelf.Section)" Shown="shelf.Items" />
-                }
-            </div>
-        </ScrollArea>
+        <ReadFailure Error="Error" Retry="ReloadAsync" />
     }
-    else if (_loading)
+    else if (Content?.Count > 0)
+    {
+        <ShelfScroll>
+            @foreach (HomeShelf shelf in Content)
+            {
+                <ItemShelf @key="shelf.Section" Title="@L[LibraryLayout.TextKey(shelf.Section)]" Href="@Href(shelf.Section)" Shown="shelf.Items" />
+            }
+        </ShelfScroll>
+    }
+    else if (Loading)
     {
         <LoadingThread Label="@L["tabs.home"]" />
     }
-    else if (_error is not null)
-    {
-        <ReadFailure Error="_error" Retry="ReadAsync" />
-    }
-    else if (_source is not null)
+    else if (Content is not null)
     {
         <EmptyState Title="@L["player.listEmpty"]" />
     }
 </MusicPage>
 
 @code {
-    #region Fields
-
-    /// <summary>
-    /// The shelves read
-    /// </summary>
-    private List<HomeShelf> _shelves = [];
-
-    /// <summary>
-    /// The music server and the player the shelves are of; <see langword="null"/> before the first reading
-    /// </summary>
-    private (ControlInfo Info, string Player)? _source;
-
-    /// <summary>
-    /// The shelves are being read
-    /// </summary>
-    private bool _loading;
-
-    /// <summary>
-    /// Why a shelf could not be read; <see langword="null"/> for no failure
-    /// </summary>
-    private Exception? _error;
-
-    #endregion
-
-    #region Public methods
-
-    /// <inheritdoc/>
-    public override void Dispose()
-    {
-        this.Commands.PlaylistsChanged -= this.OnPlaylistsChanged;
-        base.Dispose();
-    }
-
-    #endregion
-
     #region Protected methods
 
-    /// <inheritdoc/>
-    protected override void OnInitialized()
+    /// <summary>
+    /// Reads the shelves all at once; one that fails leaves the others and says so
+    /// </summary>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The shelves with an item at least</returns>
+    protected override async Task<List<HomeShelf>> ReadAsync(CancellationToken cancellation)
     {
-        base.OnInitialized();
-        this.Commands.PlaylistsChanged += this.OnPlaylistsChanged;
-        _ = this.FollowAsync();
-    }
+        string player = this.Session.MusicPlayerId!;
+        List<(LibrarySection Section, Task<List<MusicItem>> Items)> readings = LibraryLayout.Shelves(this.Session.Info).Select(section => (section, this.ReadAsync(section, player, cancellation))).ToList();
+        List<HomeShelf> shelves = new List<HomeShelf>();
+        Exception? failure = null;
 
-    /// <inheritdoc/>
-    protected override void OnSessionChanged()
-    {
-        base.OnSessionChanged();
-        _ = this.FollowAsync();
+        foreach ((LibrarySection section, Task<List<MusicItem>> items) in readings)
+        {
+            try
+            {
+                if (await items is { Count: > 0 } read)
+                    shelves.Add(new HomeShelf(section, read));
+            }
+            catch (Exception error) when (SessionClient.IsUnanswered(error))
+            {
+                failure ??= error;
+            }
+        }
+        if (failure is not null && shelves.Count == 0)
+            throw failure;
+        if (failure is not null && !cancellation.IsCancellationRequested)
+            await this.Commands.ReadFailedAsync(failure, this.ReloadAsync);
+        return shelves;
     }
 
     #endregion
@@ -95,68 +73,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Private methods
 
     /// <summary>
-    /// Reads the shelves of a music server that connected, or of another player
-    /// </summary>
-    /// <returns>A task that completes when they are read</returns>
-    private Task FollowAsync()
-    {
-        if (this.Session.Info is not ControlInfo info || this.Session.MusicPlayerId is not string player || this._source == (info, player))
-            return Task.CompletedTask;
-        this._source = (info, player);
-        return this.ReadAsync();
-    }
-
-    /// <summary>
-    /// Reads the shelves again after a change of the playlists
-    /// </summary>
-    private void OnPlaylistsChanged() => _ = this.ReadAsync();
-
-    /// <summary>
-    /// Reads the shelves all at once; one that fails leaves the others and says so, and those of before stay until the new
-    /// ones are there
-    /// </summary>
-    /// <returns>A task that completes when they are drawn</returns>
-    private async Task ReadAsync()
-    {
-        (ControlInfo Info, string Player) source = this._source!.Value;
-        List<(LibrarySection Section, Task<List<MusicItem>> Items)> readings = LibraryLayout.Shelves(source.Info).Select(section => (section, this.ReadAsync(section, source.Player))).ToList();
-        List<HomeShelf> shelves = new List<HomeShelf>();
-        Exception? failure = null;
-
-        this._loading = true;
-        this.StateHasChanged();
-        foreach ((LibrarySection section, Task<List<MusicItem>> items) in readings)
-        {
-            try
-            {
-                shelves.Add(new HomeShelf(section, await items));
-            }
-            catch (Exception error)
-            {
-                if (!SessionClient.IsUnanswered(error))
-                    throw;
-                failure ??= error;
-            }
-        }
-        if (this._source != source)
-            return;
-        this._shelves = shelves;
-        this._error = failure;
-        this._loading = false;
-        this.StateHasChanged();
-        if (failure is not null && shelves.Any(shelf => shelf.Items.Count > 0))
-            await this.Commands.ReadFailedAsync(failure, this.ReadAsync);
-    }
-
-    /// <summary>
     /// Reads a shelf
     /// </summary>
     /// <param name="section">The shelf</param>
     /// <param name="player">The id of the player on the music server</param>
+    /// <param name="cancellation">Cancels the reading</param>
     /// <returns>Its items</returns>
-    private async Task<List<MusicItem>> ReadAsync(LibrarySection section, string player) => section == LibrarySection.Playlists
-        ? (await this.Session.Reader.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, CancellationToken.None)).Items.ConvertAll(this.Items.Of)
-        : (await this.Session.Reader.CollectionAsync(section, player, 0, LibraryLayout.SHELF_SIZE, CancellationToken.None)).Items.ConvertAll(this.Items.Of);
+    private async Task<List<MusicItem>> ReadAsync(LibrarySection section, string player, CancellationToken cancellation) => section == LibrarySection.Playlists
+        ? (await this.Session.Reader.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellation)).Items.ConvertAll(this.Items.Of)
+        : (await this.Session.Reader.CollectionAsync(section, player, 0, LibraryLayout.SHELF_SIZE, cancellation)).Items.ConvertAll(this.Items.Of);
 
     /// <summary>
     /// The address of the whole list of a shelf
@@ -173,14 +98,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     #endregion
 
-    #region Nested types
+    #region Properties
 
-    /// <summary>
-    /// A shelf read
-    /// </summary>
-    /// <param name="Section">What it shows</param>
-    /// <param name="Items">Its items</param>
-    private sealed record HomeShelf(LibrarySection Section, List<MusicItem> Items);
+    /// <inheritdoc/>
+    protected override object? Source => this.Session.Info is ControlInfo info && this.Session.MusicPlayerId is string player ? (info, player) : null;
 
     #endregion
 }

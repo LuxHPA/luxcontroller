@@ -1,0 +1,22 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* The cover is as large as the room over its texts allows, and the texts are as wide as the cover. */
+.now { height: 100%; container-type: size; }
+.now-track { --side: min(600px, 100cqw, 100cqh - 144px); display: flex; flex-direction: column; width: max(var(--side), min(100cqw, 320px)); margin-inline: auto; }
+.beside > .now-track { --side: min(560px, 100cqw, 100cqh - 152px); margin: var(--lux-space-8) 0 0; }
+/* Alone, the cover rises level with the search field, where the window leaves the field its room beside it. */
+@container (width >= 1240px) { :not(.beside) > .now-track { --side: min(600px, 100cqh - 120px); margin-block-start: -24px; } }
+.now-track > ::deep .now-cover { flex: none; width: var(--side); border-radius: var(--lux-radius-3); box-shadow: 0 28px 60px rgb(16 19 22 / .24), 0 2px 8px rgb(16 19 22 / .16); }
+body[data-theme="dark"] .now-track > ::deep .now-cover { box-shadow: 0 0 0 1px rgb(255 255 255 / .07), 0 28px 70px rgb(0 0 0 / .5), 0 4px 14px rgb(0 0 0 / .3); }
+.now-track > ::deep .now-cover.none { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--lux-rule); background: var(--lux-surface-1); box-shadow: none; }
+.now-title { display: flex; align-items: center; gap: var(--lux-space-16); min-height: 44px; margin-block-start: var(--lux-space-24); }
+.now-title > ::deep .taper-title { flex: 1 1 0; min-width: 0; }
+.now-actions { display: flex; flex: none; align-items: center; margin-inline-end: -9px; }
+.now-line { display: flex; min-width: 0; margin-block-end: 10px; font: var(--lux-type-title); font-weight: 500; line-height: 24px; }
+.now-artist, .now-album { flex: 0 1 auto; min-width: 0; }
+.now-album { color: var(--lux-text-2); font-weight: 400; }
+.now-dot { flex: none; width: 3px; height: 3px; margin: 11px 10px 0; border-radius: 1px; background: var(--lux-text-2); }
+.now-dot + .now-album { flex-shrink: 0; max-width: 45%; }

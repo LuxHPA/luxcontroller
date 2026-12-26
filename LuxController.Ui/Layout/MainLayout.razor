@@ -140,7 +140,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// The pages of LuxDSP for the browser: a LuxDSP on the computer of this server is at the host the browser reached
     /// this server at
     /// </summary>
-    private Uri? LuxDsp => this.Session.LuxDsp is { IsLoopback: true } local
+    public Uri? LuxDsp => this.Session.LuxDsp is { IsLoopback: true } local
         ? new UriBuilder(local) { Host = new Uri(this.Navigation.BaseUri).Host }.Uri
         : this.Session.LuxDsp;
 

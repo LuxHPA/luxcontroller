@@ -87,8 +87,8 @@ public sealed class BrowserSession : IDisposable
         this.PlayerId = kept.PlayerId;
         this.PlayerName = kept.PlayerName;
         this.PlaylistsOpen = kept.PlaylistsOpen;
-        this._link.Changed += this.Post;
-        this._hub.Changed += this.Post;
+        this._link.Changed += this.OnChanged;
+        this._hub.Changed += this.OnChanged;
         this.Refresh();
     }
 
@@ -117,11 +117,18 @@ public sealed class BrowserSession : IDisposable
         return this._script.KeepAsync(KeptChoices.PlaylistsCookie, open ? KeptChoices.OpenValue : string.Empty);
     }
 
+    /// <summary>
+    /// Reads <see cref="Status"/>
+    /// </summary>
+    /// <param name="changed">Told each change of the statuses, on the dispatcher of the pages</param>
+    /// <returns>What stops the reading when it is disposed</returns>
+    public IDisposable WatchStatus(Action changed) => this._hub.WatchStatuses(() => this.Post(changed));
+
     /// <inheritdoc/>
     public void Dispose()
     {
-        this._link.Changed -= this.Post;
-        this._hub.Changed -= this.Post;
+        this._link.Changed -= this.OnChanged;
+        this._hub.Changed -= this.OnChanged;
         this._watch?.Dispose();
     }
 
@@ -130,9 +137,15 @@ public sealed class BrowserSession : IDisposable
     #region Private methods
 
     /// <summary>
+    /// Takes a change of the link, of the hub or of the player watched
+    /// </summary>
+    private void OnChanged() => this.Post(this.Refresh);
+
+    /// <summary>
     /// Takes a change from the thread it happened on, which knows nothing of the language of the browser
     /// </summary>
-    private void Post() => this._dispatch(() => this._culture.Run(this.Refresh));
+    /// <param name="take">What takes it, on the dispatcher of the pages</param>
+    private void Post(Action take) => this._dispatch(() => this._culture.Run(take));
 
     /// <summary>
     /// Finds the player chosen on the music server, which can give it another id, and watches it. While LuxDSP does not
@@ -148,7 +161,7 @@ public sealed class BrowserSession : IDisposable
         {
             this._watch?.Dispose();
             this.MusicPlayerId = listed?.Id;
-            this._watch = listed is null ? null : this._hub.Watch(listed.Id, this.Post);
+            this._watch = listed is null ? null : this._hub.Watch(listed.Id, this.OnChanged);
         }
         this.Changed?.Invoke();
     }
@@ -181,6 +194,12 @@ public sealed class BrowserSession : IDisposable
     /// The player chosen, as LuxDSP told it last; <see langword="null"/> while it is not listed
     /// </summary>
     public PlayerView? Player => this._watch?.Current;
+
+    /// <summary>
+    /// The player chosen as LuxDSP plays on it, with its signal path; <see langword="null"/> while nothing reads it or it is
+    /// not connected
+    /// </summary>
+    public PlayerStatus? Status => this._hub.Statuses.FirstOrDefault(player => player.Id == this.PlayerId);
 
     /// <summary>
     /// The players of the music server

@@ -37,7 +37,7 @@ public sealed class PagedItemsTests
     }
 
     /// <summary>
-    /// A playlist edited by someone else is not the one read any more, though it can have as many tracks
+    /// Of a list someone else edited, only the places whose items did not move are still those read
     /// </summary>
     [Fact]
     public async Task KnowsAListChangedInTheMeantime()
@@ -46,17 +46,16 @@ public sealed class PagedItemsTests
         PagedItems items = Items(list, false);
         await items.ReadAsync(0, 250, CancellationToken.None);
 
-        Assert.True(await items.IsCurrentAsync([3, 249], CancellationToken.None));
-
         list.RemoveAt(120);
         list.Add("new");
 
-        Assert.True(await items.IsCurrentAsync([3], CancellationToken.None));
-        Assert.False(await items.IsCurrentAsync([3, 249], CancellationToken.None));
+        Assert.True(await items.IsCurrentAsync([3, 119], CancellationToken.None));
+        Assert.False(await items.IsCurrentAsync([3, 120], CancellationToken.None));
 
-        list.Add("newer");
+        list.RemoveRange(100, 150);
 
-        Assert.False(await items.IsCurrentAsync([3], CancellationToken.None));
+        Assert.True(await items.IsCurrentAsync([99], CancellationToken.None));
+        Assert.False(await items.IsCurrentAsync([249], CancellationToken.None));
     }
 
     #endregion

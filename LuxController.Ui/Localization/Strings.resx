@@ -42,6 +42,9 @@
   <data name="playlist.changed" xml:space="preserve">
     <value>The playlist has changed in the meantime</value>
   </data>
+  <data name="queue.changed" xml:space="preserve">
+    <value>The queue has changed in the meantime</value>
+  </data>
   <data name="shell.home" xml:space="preserve">
     <value>LuxController, go to Home</value>
   </data>

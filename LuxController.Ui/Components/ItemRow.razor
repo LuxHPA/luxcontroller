@@ -1,0 +1,27 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits ItemComponent
+
+@* An item of a catalog in a row *@
+<BrowseRow Title="@Item.Title" Subtitle="@Item.Subtitle" Images="@Addresses.Images(Item.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="Item.Icon" Href="@Item.Href" OnOpen="OnOpen"
+           Menu="@(Item.Actions.Count > 0 ? Menu : null)" Playing="Playing" Heading="Item.Heading" />
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The actions of the item
+    /// </summary>
+    private RenderFragment Menu => @<ItemActions Item="Item" Selected="Selection" />;
+
+    /// <summary>
+    /// Raised when the page of the item is opened, before it is
+    /// </summary>
+    [Parameter]
+    public EventCallback OnOpen { get; set; }
+
+    #endregion
+}

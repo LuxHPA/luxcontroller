@@ -3,6 +3,7 @@
 
 using LuxHPA.Design.Web.Components;
 using LuxHPA.Design.Web.Services;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace LuxController.Ui.Services;
@@ -69,6 +70,13 @@ public sealed class ControllerScript : PageModule
     /// </summary>
     /// <returns>A task that completes when the field has the focus</returns>
     public Task ContinueSearchAsync() => this.RunAsync("continueSearch");
+
+    /// <summary>
+    /// Shows a cover behind the page, the weaker the lighter it is
+    /// </summary>
+    /// <param name="backdrop">The element with the image of the cover</param>
+    /// <returns>A task that completes when it shows, or its image could not be read</returns>
+    public Task ShowBackdropAsync(ElementReference backdrop) => this.RunAsync("showBackdrop", backdrop);
 
     #endregion
 }

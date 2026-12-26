@@ -20,6 +20,13 @@ public interface IPlayerHub
     /// <returns>The player, watched until it is disposed</returns>
     IPlayerWatch Watch(string playerId, Action changed);
 
+    /// <summary>
+    /// Reads <see cref="Statuses"/>, which are many and change often, for a page that shows a signal path
+    /// </summary>
+    /// <param name="changed">Told each change of the statuses, on a thread of the connection</param>
+    /// <returns>What stops the reading when it is disposed</returns>
+    IDisposable WatchStatuses(Action changed);
+
     #endregion
 
     #region Properties
@@ -38,6 +45,11 @@ public interface IPlayerHub
     /// What the music server offers, while it is connected
     /// </summary>
     ControlInfo? Info { get; }
+
+    /// <summary>
+    /// The players of LuxDSP with their signal paths, as LuxDSP told them last; none while nobody watches them
+    /// </summary>
+    IReadOnlyList<PlayerStatus> Statuses { get; }
 
     /// <summary>
     /// The state is up to date; otherwise the connection to LuxDSP is opening

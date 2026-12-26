@@ -69,17 +69,19 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
         this._pages.SelectMany(page => page.Value.Where((_, index) => selection.Contains(page.Key * PageSize + index)));
 
     /// <summary>
-    /// Whether the list still has the items read around some places: whoever else edits it leaves its places to other items
+    /// Whether the list still has the items read at some places: whoever else edits it leaves its places to other items
     /// </summary>
     /// <param name="places">The places</param>
     /// <param name="cancellation">Cancels the reading</param>
     /// <returns>Whether it does</returns>
     public async Task<bool> IsCurrentAsync(IEnumerable<int> places, CancellationToken cancellation)
     {
-        foreach (int page in places.Select(place => place / PageSize).Distinct().ToList())
+        foreach (IGrouping<int, int> page in places.GroupBy(place => place / PageSize, place => place % PageSize).ToList())
         {
-            Page<MusicItem> now = await this.ReadPageAsync(page, cancellation);
-            if (now.Total != this.Total || (this._pages.TryGetValue(page, out List<MusicItem>? known) && !now.Items.Select(item => item.Ref).SequenceEqual(known.Select(item => item.Ref))))
+            if (!this._pages.TryGetValue(page.Key, out List<MusicItem>? known))
+                continue;
+            List<MusicItem> now = (await this.ReadPageAsync(page.Key, cancellation)).Items;
+            if (page.Any(place => Identity(now.ElementAtOrDefault(place)) != Identity(known.ElementAtOrDefault(place))))
                 return false;
         }
         return true;
@@ -88,6 +90,14 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// What tells an item from another at the same place: in a queue the id can be the place alone, and a track without a
+    /// reference has only its title
+    /// </summary>
+    /// <param name="item">The item; <see langword="null"/> past the end of the list</param>
+    /// <returns>Its identity</returns>
+    private static (string Ref, string? QueueId, string Title)? Identity(MusicItem? item) => item is null ? null : (item.Ref, item.QueueId, item.Title);
 
     /// <summary>
     /// Reads a page. From the end, its items are where the length of the list puts them, which the first reading asks and

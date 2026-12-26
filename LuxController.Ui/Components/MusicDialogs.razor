@@ -16,8 +16,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <LuxTextInput Label="@L["player.name"]" AutoComplete="off" Autofocus Immediate @bind-Value="_name" @onkeydown="@(key => key.Key == "Enter" ? NameAsync() : Task.CompletedTask)" />
 </ConfirmDialog>
 
-<ConfirmDialog @ref="_deleteDialog" Title="@L["player.deletePlaylistTitle", _playlist?.Name ?? string.Empty]" Text="@L["player.deletePlaylistText", Session.Info?.MusicServerName ?? string.Empty]"
-               CancelLabel="@L["common.cancel"]" ConfirmLabel="@L["player.deletePlaylist"]" Danger Loading="_running" Confirmed="DeleteAsync" />
+<ConfirmDialog @ref="_endDialog" Title="@_endTitle" Text="@_endText" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_endConfirm" Danger Loading="_running" Confirmed="@(() => FinishAsync(_endDialog!, _ended))" />
 
 <LuxDialog @ref="_infoDialog" Title="@_infoTitle" Width="520">
     <HeaderContent><CloseButton OnClick="@(() => _infoDialog!.HideAsync())" /></HeaderContent>
@@ -45,9 +44,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private ConfirmDialog? _nameDialog;
 
     /// <summary>
-    /// Confirms the end of a playlist
+    /// Confirms the end of a playlist or of the queue
     /// </summary>
-    private ConfirmDialog? _deleteDialog;
+    private ConfirmDialog? _endDialog;
 
     /// <summary>
     /// The information of an album
@@ -75,9 +74,24 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private Func<string, Task<bool>> _named = default!;
 
     /// <summary>
-    /// The playlist to delete
+    /// The title of <see cref="_endDialog"/>
     /// </summary>
-    private Playlist? _playlist;
+    private string _endTitle = string.Empty;
+
+    /// <summary>
+    /// What ends
+    /// </summary>
+    private string _endText = string.Empty;
+
+    /// <summary>
+    /// The label that confirms the end
+    /// </summary>
+    private string _endConfirm = string.Empty;
+
+    /// <summary>
+    /// What ends it, and whether it did
+    /// </summary>
+    private Func<Task<bool>> _ended = default!;
 
     /// <summary>
     /// The music server is doing what a dialog confirmed
@@ -147,9 +161,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 await this.AskNameAsync(this.L["player.renamePlaylistTitle"], this.L["player.renamePlaylist"], playlist.Name, name => this.Commands.EditPlaylistAsync(playlist, new PlaylistEdit.Rename(name)));
                 break;
             case MusicAction.Delete:
-                this._playlist = items[0].Playlist;
-                this.StateHasChanged();
-                await this._deleteDialog!.ShowAsync();
+                Playlist deleted = items[0].Playlist!;
+                await this.AskEndAsync(this.L["player.deletePlaylistTitle", deleted.Name], this.L["player.deletePlaylistText", this.Session.Info?.MusicServerName ?? string.Empty], this.L["player.deletePlaylist"], () => this.DeleteAsync(deleted));
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(action), action, null);
@@ -162,6 +175,24 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>A task that completes when the dialog is open</returns>
     public Task CreatePlaylistAsync() =>
         this.CreatePlaylistAsync(_ => Task.FromResult(true));
+
+    /// <summary>
+    /// Asks the name of the playlist the queue is saved as, and saves it
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    public Task SaveQueueAsync() =>
+        this.AskNameAsync(this.L["player.saveQueueTitle"], this.L["common.save"], string.Empty, this.Commands.SaveQueueAsync);
+
+    /// <summary>
+    /// Asks whether to clear the queue of all but the track that plays, and clears it
+    /// </summary>
+    /// <returns>A task that completes when the dialog is open</returns>
+    public Task ClearQueueAsync()
+    {
+        PlayerSnapshot player = this.Session.Player!.Snapshot!;
+
+        return this.AskEndAsync(this.L["player.clearQueueTitle"], player.Queue.ClearText(player.Player.Name, this.L), this.L["player.clear"], () => this.Commands.SendAsync(new PlayerCommand.ClearQueue()));
+    }
 
     #endregion
 
@@ -200,17 +231,36 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private Task NameAsync() => string.IsNullOrWhiteSpace(this._name) ? Task.CompletedTask : this.FinishAsync(this._nameDialog!, () => this._named(this._name.Trim()));
 
     /// <summary>
-    /// Deletes the playlist; its page, when it is the one open, gives way to the playlists
+    /// Asks whether to end something
     /// </summary>
-    /// <returns>A task that completes when the dialog is closed or the failure is shown</returns>
-    private Task DeleteAsync() => this.FinishAsync(this._deleteDialog!, async () =>
+    /// <param name="title">The title of the dialog</param>
+    /// <param name="text">What ends</param>
+    /// <param name="confirm">The label that confirms</param>
+    /// <param name="ended">What ends it; the dialog stays open when it was not done</param>
+    /// <returns>A task that completes when the dialog is open</returns>
+    private Task AskEndAsync(string title, string text, string confirm, Func<Task<bool>> ended)
     {
-        bool deleted = await this.Commands.EditPlaylistAsync(this._playlist!, new PlaylistEdit.Delete());
+        this._endTitle = title;
+        this._endText = text;
+        this._endConfirm = confirm;
+        this._ended = ended;
+        this.StateHasChanged();
+        return this._endDialog!.ShowAsync();
+    }
 
-        if (deleted && new Uri(this.Navigation.Uri).AbsolutePath == this.Navigation.ToAbsoluteUri(Addresses.Playlist(this._playlist!.Ref)).AbsolutePath)
+    /// <summary>
+    /// Deletes a playlist; its page, when it is the one open, gives way to the playlists
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <returns>Whether the music server deleted it; otherwise the failure is shown</returns>
+    private async Task<bool> DeleteAsync(Playlist playlist)
+    {
+        bool deleted = await this.Commands.EditPlaylistAsync(playlist, new PlaylistEdit.Delete());
+
+        if (deleted && new Uri(this.Navigation.Uri).AbsolutePath == this.Navigation.ToAbsoluteUri(Addresses.Playlist(playlist.Ref)).AbsolutePath)
             this.Navigation.NavigateTo("playlists", replace: true);
         return deleted;
-    });
+    }
 
     /// <summary>
     /// Does what a dialog confirmed, and closes it

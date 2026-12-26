@@ -55,6 +55,11 @@ public sealed record MusicItem(string Ref, string Title, string? Href, LuxIcon I
     public Track? Track { get; init; }
 
     /// <summary>
+    /// The id that plays the queue of the player from it, for an item of the queue
+    /// </summary>
+    public string? QueueId { get; init; }
+
+    /// <summary>
     /// It is the title of the items after it, which neither opens nor plays
     /// </summary>
     public bool Heading { get; init; }

@@ -79,6 +79,22 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     };
 
     /// <summary>
+    /// The item of the track of the player
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <returns>The item</returns>
+    public static MusicItem Of(NowPlaying track) =>
+        Queued(new Track(track.Ref ?? string.Empty, track.Line1, track.Line2, track.Line3, track.Duration, null, null, track.ImageKey, track.StartsRadio, track.AlbumRef, track.ArtistRef), MusicActions.Of(track));
+
+    /// <summary>
+    /// The item of an item of the queue
+    /// </summary>
+    /// <param name="item">The item</param>
+    /// <returns>The item</returns>
+    public static MusicItem Of(QueueItem item) =>
+        Queued(new Track(item.Ref ?? string.Empty, item.Line1, item.Line2, item.Line3, item.Duration, null, null, item.ImageKey, item.StartsRadio, item.AlbumRef, item.ArtistRef), MusicActions.Of(item)) with { QueueId = item.Id };
+
+    /// <summary>
     /// The item of an online service
     /// </summary>
     /// <param name="service">The service</param>
@@ -117,6 +133,23 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     /// <returns>The label</returns>
     public DragLabel Carry(IReadOnlyList<MusicItem> items, int count) =>
         new DragLabel(items[0].Title, count == 1 ? items[0].Subtitle ?? items[0].Track?.Artist ?? string.Empty : texts["list.dragged", count], items.SelectMany(item => Addresses.Images(item.ImageKey)).ToList());
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The item of a track in the queue
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <param name="actions">Its actions</param>
+    /// <returns>The item</returns>
+    private static MusicItem Queued(Track track, IReadOnlyList<MusicAction> actions) => new MusicItem(track.Ref, track.Title, null, LuxIcons.TrackPlaceholder, actions)
+    {
+        Subtitle = track.Artist,
+        ImageKey = track.ImageKey,
+        Track = track,
+    };
 
     #endregion
 }

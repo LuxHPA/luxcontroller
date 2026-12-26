@@ -1,0 +1,141 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@using LuxHPA.Api.Client
+@using LuxHPA.Api.Json
+@using LuxHPA.Design.Lists
+@inject Formats Formats
+
+@* The queue of the player beside its cover: how long it is, what saves and clears it, and its items, which are played, moved and removed where the music server edits them *@
+<SidePanel Title="@L["player.queueTitle"]" Facts="@Queue?.Label(Formats, L)">
+    <Actions>
+        @if (_tools is not null)
+        {
+            <div class="queue-tools">@_tools</div>
+        }
+        else if (Session.Info is ControlInfo info)
+        {
+            <LuxButton Appearance="LuxButtonAppearance.GhostSmall" Disabled="@(Session.Reconnecting || Queue is not { Count: > 0 })" OnClick="Layout.Dialogs.SaveQueueAsync">@L["player.saveQueue"]</LuxButton>
+            @if (info.EditableQueue)
+            {
+                <LuxButton Appearance="LuxButtonAppearance.GhostDanger" Disabled="@(Session.Reconnecting || !(Queue?.Others() > 0))" OnClick="Layout.Dialogs.ClearQueueAsync">@L["player.clear"]</LuxButton>
+            }
+        }
+    </Actions>
+    <ChildContent>
+        @if (Session.MusicPlayerId is string player)
+        {
+            <MusicList @ref="_list" Source="@player" Read="ReadAsync" Label="@L["player.queueTitle"]" InQueue Edits="@(Session.Info?.EditableQueue == true ? s_edits(player) : null)" ToolsChanged="@(tools => _tools = tools)" />
+        }
+    </ChildContent>
+</SidePanel>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// How the queue of a player is edited
+    /// </summary>
+    private static readonly Func<string, ListEdits> s_edits = player => new ListEdits(MusicCommands.CommandFailure, "queue.changed",
+        async (client, moves) =>
+        {
+            foreach (RowMove move in moves)
+                await client.CommandAsync(player, new PlayerCommand.MoveInQueue(move.From, move.To), CancellationToken.None);
+        },
+        async (client, places) =>
+        {
+            foreach (int place in places.OrderDescending())
+                await client.CommandAsync(player, new PlayerCommand.RemoveFromQueue(place), CancellationToken.None);
+        });
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>
+    /// The items
+    /// </summary>
+    private MusicList? _list;
+
+    /// <summary>
+    /// The actions on the items selected; <see langword="null"/> while there are none
+    /// </summary>
+    private RenderFragment? _tools;
+
+    /// <summary>
+    /// The version of the queue the first items were read at: those read later can be of another one
+    /// </summary>
+    private string? _read;
+
+    /// <summary>
+    /// The version of the queue the items were read for
+    /// </summary>
+    private string? _followed;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        base.OnSessionChanged();
+        _ = this.FollowAsync();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Reads the items again when the player tells another version of the queue than the one they were read at
+    /// </summary>
+    /// <returns>A task that completes when they are drawn</returns>
+    private async Task FollowAsync()
+    {
+        string? version = this.Queue?.Version;
+        string? before = this._followed;
+
+        if (this._list is null || version is null || version == this._read || version == before)
+            return;
+        this._followed = version;
+        if (!await this._list.FollowAsync())
+            this._followed = before;
+    }
+
+    /// <summary>
+    /// Reads items of the queue
+    /// </summary>
+    /// <param name="offset">The index of the first item</param>
+    /// <param name="count">The items at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The items</returns>
+    private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
+    {
+        QueuePage page = await this.Session.Reader.QueueAsync(this.Session.MusicPlayerId!, offset, count, ApiJsonContext.Tolerant.QueuePage, cancellation);
+
+        if (offset == 0)
+            this._read = page.Version;
+        return new Page<MusicItem>(page.Offset, page.Count, page.Items.ConvertAll(MusicItems.Of));
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The queue, as the player tells it
+    /// </summary>
+    private QueueSummary? Queue => this.Session.Player?.Snapshot?.Queue;
+
+    /// <summary>
+    /// The layout, which holds the dialogs
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

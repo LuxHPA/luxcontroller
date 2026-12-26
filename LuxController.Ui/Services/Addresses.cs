@@ -29,7 +29,7 @@ public static class Addresses
     /// The side a cover of a grid, of a shelf or of a detail is asked in: one size for all, so that the browser reads
     /// each image once
     /// </summary>
-    private const double CoverSide = 200;
+    public const double CoverSide = 200;
 
     #endregion
 
@@ -110,6 +110,14 @@ public static class Addresses
     /// <param name="text">The text searched</param>
     /// <returns>The address</returns>
     public static string Search(string text) => $"search?q={Uri.EscapeDataString(text)}";
+
+    /// <summary>
+    /// The page of the whole of a group of what a search finds
+    /// </summary>
+    /// <param name="group">The group, as the API names the lists of the library</param>
+    /// <param name="text">The text searched</param>
+    /// <returns>The address</returns>
+    public static string SearchGroup(string group, string text) => $"search/{group}?q={Uri.EscapeDataString(text)}";
 
     /// <summary>
     /// An image of the music server

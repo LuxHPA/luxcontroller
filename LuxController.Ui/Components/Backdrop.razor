@@ -1,0 +1,38 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject ControllerScript Script
+
+@* The colours of a cover behind the page, faded towards the navigation and the bar of the track *@
+<div @ref="_element" class="backdrop" aria-hidden="true"><img src="@Image" alt="" /></div>
+<div class="grain" aria-hidden="true"></div>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The element of the image
+    /// </summary>
+    private ElementReference _element;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? this.Script.ShowBackdropAsync(this._element) : Task.CompletedTask;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The address of the image of the cover
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Image { get; set; } = string.Empty;
+
+    #endregion
+}

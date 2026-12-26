@@ -1,0 +1,83 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxHPA.Design.Lists
+@inject MusicItems Items
+
+@* A few tracks under their title, with the way to all of them; they are selected, played and dragged as in their list *@
+<section class="track-shelf" aria-label="@Title">
+    <ShelfHeading Title="@Title" Href="@Href" />
+    <TrackTable Label="@Title" Items="Shown" Selection="_selection" SelectionChanged="StateHasChanged" Run="@(track => Layout.Dialogs.RunAsync(MusicAction.PlayNow, track.Item))"
+                Carried="Items.Carry" Dropped="@(drop => Layout.DropAsync(drop, () => Task.FromResult(At(drop.Items))))">
+        <Menu><ItemActions Item="context.Item" Selected="@(_selection.Count > 1 && _selection.Contains(context.Index) ? () => Task.FromResult(At(_selection)) : null)" /></Menu>
+    </TrackTable>
+</section>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The tracks selected
+    /// </summary>
+    private readonly ListSelection _selection = new ListSelection();
+
+    /// <summary>
+    /// The tracks drawn
+    /// </summary>
+    private IReadOnlyList<MusicItem> _shown = [];
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (!this.Shown.Select(track => track.Ref).SequenceEqual(this._shown.Select(track => track.Ref)))
+            this._selection.Clear();
+        this._shown = this.Shown;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The tracks at the places of a selection
+    /// </summary>
+    /// <param name="selection">The places</param>
+    /// <returns>The tracks</returns>
+    private List<MusicItem> At(ListSelection selection) => selection.Rows.Select(row => this.Shown[row]).ToList();
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The address of the whole list
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The tracks
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MusicItem> Shown { get; set; } = [];
+
+    /// <summary>
+    /// The layout, which carries the actions out
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

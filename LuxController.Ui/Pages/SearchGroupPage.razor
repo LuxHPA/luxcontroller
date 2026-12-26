@@ -1,0 +1,58 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/search/{Group:regex(^(artists|albums|tracks|playlists)$)}"
+@using LuxHPA.Api.Json
+@inject BrowserSession Session
+@inject MusicItems Items
+
+@* The whole of a group of what a search finds *@
+<MusicPage Title="@L["player.library." + Group]">
+    @if (Session.Info is ControlInfo info && Session.MusicPlayerId is string player && !string.IsNullOrWhiteSpace(Text))
+    {
+        string text = Text.Trim();
+        <MusicList Source="@((info, player, Group, text))" Read="@((offset, count, cancellation) => ReadAsync(player, text, offset, count, cancellation))" Label="@L["player.library." + Group]" Filtered
+                   Covers="@(Group != "tracks")" Tracks="@(Group == "tracks")" />
+    }
+</MusicPage>
+
+@code {
+    #region Private methods
+
+    /// <summary>
+    /// Reads matches of the group
+    /// </summary>
+    /// <param name="player">The id of the player on the music server</param>
+    /// <param name="text">The text searched</param>
+    /// <param name="offset">The index of the first match</param>
+    /// <param name="count">The matches at most</param>
+    /// <param name="cancellation">Cancels the reading</param>
+    /// <returns>The matches</returns>
+    private async Task<Page<MusicItem>> ReadAsync(string player, string text, int offset, int count, CancellationToken cancellation) => this.Group switch
+    {
+        "artists" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageArtist, cancellation), this.Items.Of),
+        "albums" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageAlbum, cancellation), this.Items.Of),
+        "tracks" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageTrack, cancellation), track => this.Items.Of(track)),
+        _ => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PagePlaylist, cancellation), this.Items.Of),
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The group, as the API names the lists of the library
+    /// </summary>
+    [Parameter]
+    public string Group { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The text searched, in the address
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Text { get; set; }
+
+    #endregion
+}

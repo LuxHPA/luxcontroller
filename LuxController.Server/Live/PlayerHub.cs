@@ -61,6 +61,16 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private ulong _controlRevision;
 
     /// <summary>
+    /// The revision of <see cref="Statuses"/>
+    /// </summary>
+    private ulong _statusRevision;
+
+    /// <summary>
+    /// The browsers that watch <see cref="Statuses"/>
+    /// </summary>
+    private int _statusWatchers;
+
+    /// <summary>
     /// <see cref="Info"/> is read, or being read
     /// </summary>
     private bool _informed;
@@ -124,6 +134,24 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
         }
     }
 
+    /// <inheritdoc/>
+    public IDisposable WatchStatuses(Action changed)
+    {
+        lock (this._gate)
+        {
+            this.StatusesChanged += changed;
+            if (++this._statusWatchers == 1)
+            {
+                this._statusRevision = 0;
+                this._list?.ReadWholeControl(true);
+                // A connection that is opening reads them when it is open
+                if (this.Live)
+                    _ = this.ReadStatusesAsync(this._list!, this._client!);
+            }
+        }
+        return new StatusWatch(this, changed);
+    }
+
     #endregion
 
     #region Internal methods
@@ -141,6 +169,22 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
             this._watched.Remove(player.Id);
         }
         _ = player.DisposeAsync().AsTask();
+    }
+
+    /// <summary>
+    /// Stops telling the statuses to a browser; the last one leaves the connection with the state of the music server alone
+    /// </summary>
+    /// <param name="changed">What the browser was told with</param>
+    internal void ReleaseStatuses(Action changed)
+    {
+        lock (this._gate)
+        {
+            this.StatusesChanged -= changed;
+            if (--this._statusWatchers > 0)
+                return;
+            this._list?.ReadWholeControl(false);
+            this.Statuses = [];
+        }
     }
 
     #endregion
@@ -167,6 +211,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
             this.Players = [];
             this.Control = null;
             this.Info = null;
+            this.Statuses = [];
             this.Live = false;
             moved = [.. this._watched.Values];
             foreach (SharedPlayer player in moved)
@@ -189,6 +234,8 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     {
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
         connection.ControlStateSeen += (control, revision) => this.TakeControl(connection, client, control, revision);
+        connection.Changed += (control, revision) => this.TakeWhole(connection, client, control, revision);
+        connection.ReadWholeControl(this._statusWatchers > 0);
         connection.PlayersChanged += players => this.Take(connection, players);
         connection.Opened += () => _ = this.ReadAsync(connection, client);
         connection.Interrupted += () =>
@@ -220,13 +267,21 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
             // A LuxDSP that restarted counts its revisions from 1 again
             this._revision = 0;
             this._controlRevision = 0;
+            this._statusRevision = 0;
             this._informed = false;
         }
         try
         {
             LiveSnapshot control = await connection.SnapshotAsync(connection.Stopping);
-            this.TakeControl(connection, client, control.Snapshot.Control, control.Revision);
+            this.TakeWhole(connection, client, control.Snapshot, control.Revision);
             this.Take(connection, await connection.PlayersAsync(connection.Stopping));
+            lock (this._gate)
+            {
+                if (connection != this._list || this._statusWatchers == 0 || this._statusRevision > 0)
+                    return;
+            }
+            // A browser that came after the snapshot found the connection still opening
+            await this.ReadStatusesAsync(connection, client);
         }
         catch (Exception error)
         {
@@ -234,6 +289,53 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
                 return;
             this._logger.LogWarning(error, "state of LuxDSP not read");
         }
+    }
+
+    /// <summary>
+    /// Reads the statuses on an open connection for the first browser that watches them; after a failure the next change
+    /// brings them
+    /// </summary>
+    /// <param name="connection">The connection</param>
+    /// <param name="client">The LuxDSP of the connection</param>
+    /// <returns>A task that completes with the reading</returns>
+    private async Task ReadStatusesAsync(LuxDspConnection connection, LuxDspClient client)
+    {
+        try
+        {
+            LiveSnapshot control = await connection.SnapshotAsync(connection.Stopping);
+            this.TakeWhole(connection, client, control.Snapshot, control.Revision);
+        }
+        catch (Exception error)
+        {
+            if (connection.Stopping.IsCancellationRequested)
+                return;
+            this._logger.LogWarning(error, "players of LuxDSP not read");
+        }
+    }
+
+    /// <summary>
+    /// Takes the statuses, when they are watched and newer than those seen, and the state of the music server with them
+    /// </summary>
+    /// <param name="connection">The connection they came from</param>
+    /// <param name="client">The LuxDSP of the connection</param>
+    /// <param name="control">The statuses with the state</param>
+    /// <param name="revision">Their revision</param>
+    private void TakeWhole(LuxDspConnection connection, LuxDspClient client, ControlSnapshot control, ulong revision)
+    {
+        bool taken;
+
+        this.TakeControl(connection, client, control.Control, revision);
+        lock (this._gate)
+        {
+            taken = connection == this._list && this._statusWatchers > 0 && revision > this._statusRevision;
+            if (taken)
+            {
+                this._statusRevision = revision;
+                this.Statuses = control.Players;
+            }
+        }
+        if (taken)
+            this.StatusesChanged?.Invoke();
     }
 
     /// <summary>
@@ -328,6 +430,9 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     public ControlInfo? Info { get; private set; }
 
     /// <inheritdoc/>
+    public IReadOnlyList<PlayerStatus> Statuses { get; private set; } = [];
+
+    /// <inheritdoc/>
     public bool Live { get; private set; }
 
     #endregion
@@ -336,6 +441,11 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
 
     /// <inheritdoc/>
     public event Action? Changed;
+
+    /// <summary>
+    /// <see cref="Statuses"/> changed
+    /// </summary>
+    private event Action? StatusesChanged;
 
     #endregion
 }

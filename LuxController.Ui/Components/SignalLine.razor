@@ -1,0 +1,90 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@using LuxHPA.Design.Web.Player
+@using LuxIcon = LuxHPA.Design.Web.Components.LuxIcon
+@inject SignalPathDescriber Describer
+@inject Formats Formats
+
+@* The quality of what plays, from the format of the track to the one at the player, or what the player does without a signal path; it opens the signal path *@
+<button type="button" class="signal-line" aria-label="@L["signalPath.sheetTitle"]" aria-haspopup="dialog" @onclick="@(() => _dialog!.ShowAsync())">
+    <LuxIcon Icon="LuxIcons.SignalPath" />
+    <span data-marquee><span class="marquee-text">@(_route is null ? Formats.PlayStateLabel(Session.Player?.Snapshot?.Player.State) : $"{_route.From} → {_route.To}")</span></span>
+</button>
+<SignalPathDialog @ref="_dialog" Player="_status" Stale="Session.Reconnecting" />
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The signal path
+    /// </summary>
+    private SignalPathDialog? _dialog;
+
+    /// <summary>
+    /// Stops the reading of the player
+    /// </summary>
+    private IDisposable? _watch;
+
+    /// <summary>
+    /// The player as LuxDSP plays on it
+    /// </summary>
+    private PlayerStatus? _status;
+
+    /// <summary>
+    /// The formats at the ends of its signal path; <see langword="null"/> without one
+    /// </summary>
+    private SignalRoute? _route;
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        this._watch?.Dispose();
+        base.Dispose();
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        this._watch = this.Session.WatchStatus(this.OnSessionChanged);
+        this.Read();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        this.Read();
+        base.OnSessionChanged();
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Takes the player when it is another one or its state changed
+    /// </summary>
+    private void Read()
+    {
+        PlayerStatus? status = this.Session.Status;
+
+        if (ReferenceEquals(status, this._status))
+            return;
+        this._status = status;
+        this._route = status?.SignalPath is SignalPathPresence path ? this.Describer.ShortRoute(path) : null;
+    }
+
+    #endregion
+}

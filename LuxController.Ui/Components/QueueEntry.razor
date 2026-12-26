@@ -1,0 +1,99 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inherits SessionComponent
+@inject Formats Formats
+
+@* An item of the queue, which has the light while it plays and fades once it has *@
+<QueueRow Title="@Item.Title" Time="@(Item.Track!.Duration is double duration ? Formats.TrackTimeLabel(duration) : null)" Images="@Addresses.Images(Item.ImageKey, LuxSizes.RowMediaImageDesktop)"
+          Playing="@(_place == 0)" Past="@(_place < 0)" Movable="Movable">
+    <Artist>
+        @if (Item.Subtitle is string artist)
+        {
+            <a class="quiet-link" href="@Addresses.Artist(Item.Track.ArtistRef, artist)" tabindex="-1">@artist</a>
+        }
+    </Artist>
+    <Menu>
+        @if (Selection is null)
+        {
+            <LuxMenuItem Icon="LuxIcons.Play" OnClick="OnPlay">@L[MusicActions.TextKey(MusicAction.PlayNow)]</LuxMenuItem>
+            <LuxDivider />
+        }
+        <ItemActions Item="Item" Selected="Selection" Remove="Remove" />
+    </Menu>
+</QueueRow>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// Where the item is drawn: before the one that plays, which is 0, or after it
+    /// </summary>
+    private int _place;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => this._place = this.Place;
+
+    /// <inheritdoc/>
+    protected override void OnSessionChanged()
+    {
+        // The state of the player comes often, and a queue has many items
+        if (this.Place == this._place)
+            return;
+        this._place = this.Place;
+        this.StateHasChanged();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Where the item is now; a queue without a current item has all of them to play
+    /// </summary>
+    private int Place => this.Session.Player?.Snapshot?.Queue.CurrentIndex is int current ? Math.Sign(this.Index - current) : 1;
+
+    /// <summary>
+    /// The item
+    /// </summary>
+    [Parameter, EditorRequired]
+    public MusicItem Item { get; set; } = default!;
+
+    /// <summary>
+    /// Its place in the queue
+    /// </summary>
+    [Parameter, EditorRequired]
+    public int Index { get; set; }
+
+    /// <summary>
+    /// It can be moved to another place
+    /// </summary>
+    [Parameter]
+    public bool Movable { get; set; }
+
+    /// <summary>
+    /// Plays the queue from it
+    /// </summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnPlay { get; set; }
+
+    /// <summary>
+    /// Reads the items selected, when it is one of more than one
+    /// </summary>
+    [Parameter]
+    public Func<Task<List<MusicItem>>>? Selection { get; set; }
+
+    /// <summary>
+    /// Removes it, or those selected with it, from a queue that is edited
+    /// </summary>
+    [Parameter]
+    public EventCallback Remove { get; set; }
+
+    #endregion
+}

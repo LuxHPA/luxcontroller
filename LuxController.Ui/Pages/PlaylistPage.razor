@@ -17,7 +17,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     @if (Session.Info is ControlInfo info && Ref is not null)
     {
         <MusicList @ref="_list" Source="@((info, Ref))" Read="ReadAsync" Label="@(_item?.Title ?? L["pages.playlist"])" Tracks Play="@(track => Commands.PlayFromAsync(_item!, track))"
-                   Moved="@(Editable ? EventCallback.Factory.Create<IReadOnlyList<RowMove>>(this, MoveAsync) : default)" Remove="@(Editable ? RemoveAsync : null)">
+                   Edits="@(Editable ? new ListEdits(MusicCommands.PlaylistFailure, "playlist.changed", MoveAsync, RemoveAsync) : null)">
             <Header Context="selection">
                 <DetailHeader Facts="@(_item!.Subtitle is string tracks ? [new DetailFact(tracks)] : [])" Images="@Addresses.Images(_item.ImageKey)" Icon="_item.Icon">
                     <Actions><DetailActions Item="_item" Shown="s_shown" Selection="selection" /></Actions>
@@ -48,11 +48,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// The playlist, which comes with its tracks
     /// </summary>
     private MusicItem? _item;
-
-    /// <summary>
-    /// The tracks are being moved or removed: the places the page shows are about to change
-    /// </summary>
-    private bool _editing;
 
     #endregion
 
@@ -94,40 +89,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// Moves tracks, one move after the other
     /// </summary>
+    /// <param name="client">The API of LuxDSP</param>
     /// <param name="moves">The moves</param>
-    /// <returns>A task that completes when the list is drawn again</returns>
-    private Task MoveAsync(IReadOnlyList<RowMove> moves) =>
-        this.EditAsync(moves.SelectMany(move => new[] { move.From, move.To }), true, async client =>
-        {
-            foreach (RowMove move in moves)
-                await client.EditPlaylistAsync(this._item!.Ref, new PlaylistEdit.MoveTrack(move.From, move.To), CancellationToken.None);
-        });
+    /// <returns>A task that completes when the music server made them</returns>
+    private async Task MoveAsync(MusicClient client, IReadOnlyList<RowMove> moves)
+    {
+        foreach (RowMove move in moves)
+            await client.EditPlaylistAsync(this._item!.Ref, new PlaylistEdit.MoveTrack(move.From, move.To), CancellationToken.None);
+    }
 
     /// <summary>
     /// Removes tracks
     /// </summary>
+    /// <param name="client">The API of LuxDSP</param>
     /// <param name="places">Their places</param>
-    /// <returns>A task that completes when the list is drawn again</returns>
-    private Task RemoveAsync(IReadOnlyList<int> places) =>
-        this.EditAsync(places, false, client => client.RemoveFromPlaylistAsync(this._item!.Ref, places, CancellationToken.None));
-
-    /// <summary>
-    /// Edits the tracks if they are still where the page shows them, and reads them again in any case: a failure can come
-    /// when a part of the edit is done
-    /// </summary>
-    /// <param name="places">The places the edit counts on</param>
-    /// <param name="keepSelection">The page already selects the places the tracks have after the edit</param>
-    /// <param name="edit">The edit</param>
-    /// <returns>A task that completes when the list is drawn again</returns>
-    private async Task EditAsync(IEnumerable<int> places, bool keepSelection, Func<MusicClient, Task> edit)
-    {
-        if (this._editing)
-            return;
-        this._editing = true;
-        bool done = await this.Commands.EditTracksAsync(() => this._list!.IsCurrentAsync(places), edit);
-        await this._list!.ReloadAsync(done && keepSelection);
-        this._editing = false;
-    }
+    /// <returns>A task that completes when the music server removed them</returns>
+    private Task RemoveAsync(MusicClient client, IReadOnlyList<int> places) => client.RemoveFromPlaylistAsync(this._item!.Ref, places, CancellationToken.None);
 
     /// <summary>
     /// Reads the playlist again after a change, as its name or the tracks added

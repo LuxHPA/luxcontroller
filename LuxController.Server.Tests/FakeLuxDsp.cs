@@ -28,6 +28,18 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
 
     #endregion
 
+    #region Static fields
+
+    /// <summary>
+    /// The player as LuxDSP plays on it
+    /// </summary>
+    private static readonly PlayerStatus s_status = new PlayerStatus(
+        "luxplayer-1", "Kitchen", null, PlayerState.Active, null, null, new ConversionPresence(true, []),
+        new PlayerInfo(new PlayerVersion("1.0.0"), new PlayerPlatform("linux", null, "x86_64", null), null, null), new PlayerAddresses("192.0.2.1:9", null),
+        null, null, null, null, new SourcePresence(true, null, null), null, null, false, 0);
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -144,7 +156,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// <param name="state">The state of the music server</param>
     /// <returns>The control plane</returns>
     private static ControlSnapshot ControlPlane(ControlState state) => new ControlSnapshot(
-        [], [], new RuntimeSettings(0, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
+        [s_status], [], new RuntimeSettings(0, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
 
     /// <summary>
     /// The state of a player without a track
@@ -180,6 +192,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// The player each open connection follows; empty for none
     /// </summary>
     public ConcurrentDictionary<string, string> Followed { get; } = new ConcurrentDictionary<string, string>();
+
+    /// <summary>
+    /// What the answer to who asks the list of the players waits for
+    /// </summary>
+    public Task Listing { get; set; } = Task.CompletedTask;
 
     /// <summary>
     /// The last revision
@@ -231,7 +248,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
         /// The players
         /// </summary>
         /// <returns>One player</returns>
-        public PlayerListLive Players() => new PlayerListLive([Kitchen("kitchen")], ++server.Revision);
+        public async Task<PlayerListLive> Players()
+        {
+            await server.Listing;
+            return new PlayerListLive([Kitchen("kitchen")], ++server.Revision);
+        }
     }
 
     #endregion

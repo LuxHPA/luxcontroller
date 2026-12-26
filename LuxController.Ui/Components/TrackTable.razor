@@ -9,8 +9,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @using System.Globalization
 
 @* The tracks of a list, in the columns of its page; the one that plays has the light *@
-<LuxTable @ref="_table" TItem="MusicItem" Label="@Label" Columns="_columns" Name="@(track => track.Title)" HideHeadings="@(Album is not null)"
-          Items="Album" Headings="_discs" ItemsProvider="@(Album is null ? ItemsProvider : null)" Number="@(Album is null ? null : track => track.Item.Track!.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty)"
+<LuxTable @ref="_table" TItem="MusicItem" Label="@Label" Columns="_columns" Name="@(track => track.Title)" HideHeadings="@(Items is not null)"
+          Items="Items" Headings="_discs" ItemsProvider="@(Items is null ? ItemsProvider : null)" Image="@(Items is null || InAlbum ? null : Image)" Number="@(InAlbum ? track => track.Item.Track!.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty : null)"
           Playing="@(track => track.Item.Ref.Length > 0 && track.Item.Ref == _playing)" Order="Order" OrderChanged="OrderChanged" Menu="Menu"
           Selection="Selection" SelectionChanged="SelectionChanged" Run="Run" Remove="Remove" Moved="Moved" Carried="Carried" Dropped="Dropped" />
 
@@ -70,7 +70,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     protected override void OnParametersSet()
     {
         this._playing = this.Track;
-        this._columns = this.Album is null
+        this._columns = !this.InAlbum
             ?
             [
                 new TableColumn<MusicItem>(this.L["music.sort.title"], this.Title) { Share = 0.36, Order = this.Offered(LibrarySort.Name) },
@@ -84,7 +84,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 new TableColumn<MusicItem>(this.L["music.sort.artist"], this.Artist) { Rank = 1 },
                 new TableColumn<MusicItem>(this.L["music.info.duration"], this.Duration) { Value = true },
             ];
-        this._discs = this.Album is null ? [] : this.Discs(this.Album);
+        this._discs = this.InAlbum ? this.Discs(this.Items!) : [];
     }
 
     /// <inheritdoc/>
@@ -132,6 +132,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Properties
 
     /// <summary>
+    /// The cover of a track
+    /// </summary>
+    private RenderFragment<MusicItem> Image => track => @<Cover Images="@Addresses.Images(track.ImageKey, LuxSizes.RowMediaImageDesktop)" Icon="track.Icon" />;
+
+    /// <summary>
     /// The title of a track
     /// </summary>
     private RenderFragment<MusicItem> Title => track => @<text>@track.Title</text>;
@@ -173,11 +178,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     public string Label { get; set; } = string.Empty;
 
     /// <summary>
-    /// The tracks of an album, numbered under the titles of its discs and drawn all at once; without them the table reads
-    /// <see cref="ItemsProvider"/>
+    /// The tracks of an album, or a few with their covers, drawn all at once and without headings; without them the table
+    /// reads <see cref="ItemsProvider"/>
     /// </summary>
     [Parameter]
-    public IReadOnlyList<MusicItem>? Album { get; set; }
+    public IReadOnlyList<MusicItem>? Items { get; set; }
+
+    /// <summary>
+    /// The tracks are those of an album, numbered under the titles of its discs
+    /// </summary>
+    [Parameter]
+    public bool InAlbum { get; set; }
 
     /// <summary>
     /// Reads a part of the list

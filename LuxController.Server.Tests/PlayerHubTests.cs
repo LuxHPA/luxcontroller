@@ -87,5 +87,55 @@ public sealed class PlayerHubTests
         await TestController.UntilAsync(() => controller.Players.Info is not null);
     }
 
+    /// <summary>
+    /// How LuxDSP plays is read while a page shows it, also from a LuxDSP that restarted, and forgotten with the last page
+    /// </summary>
+    [Fact]
+    public async Task ReadsHowLuxDspPlaysWhileAPageShowsIt()
+    {
+        FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        string address = luxDsp.Address.AbsoluteUri;
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        await TestController.UntilAsync(() => controller.Players.Info is not null);
+        Assert.Empty(controller.Players.Statuses);
+
+        IDisposable first = controller.Players.WatchStatuses(() => { });
+        IDisposable second = controller.Players.WatchStatuses(() => { });
+        await TestController.UntilAsync(() => controller.Players.Statuses.Count > 0);
+        Assert.Equal("luxplayer-1", Assert.Single(controller.Players.Statuses).Id);
+        first.Dispose();
+        Assert.Single(controller.Players.Statuses);
+
+        for (int sent = 0; sent < 20; sent++)
+            await luxDsp.SendControlAsync(ControlState.Connected);
+        await luxDsp.DisposeAsync();
+        await TestController.UntilAsync(() => !controller.Players.Live);
+        int told = 0;
+        IDisposable third = controller.Players.WatchStatuses(() => told++);
+        await using FakeLuxDsp restarted = await FakeLuxDsp.StartAsync(address);
+        await TestController.UntilAsync(() => controller.Players.Live && told > 0);
+
+        second.Dispose();
+        third.Dispose();
+        Assert.Empty(controller.Players.Statuses);
+    }
+
+    /// <summary>
+    /// How LuxDSP plays reaches a page that opens while the connection still reads the list of the players
+    /// </summary>
+    [Fact]
+    public async Task ReadsHowLuxDspPlaysForAPageThatComesWhileItConnects()
+    {
+        TaskCompletionSource listed = new TaskCompletionSource();
+        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        luxDsp.Listing = listed.Task;
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        await TestController.UntilAsync(() => controller.Players.Info is not null);
+
+        using IDisposable watch = controller.Players.WatchStatuses(() => { });
+        listed.SetResult();
+        await TestController.UntilAsync(() => controller.Players.Statuses.Count > 0);
+    }
+
     #endregion
 }

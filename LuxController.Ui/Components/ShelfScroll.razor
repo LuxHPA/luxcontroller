@@ -1,0 +1,21 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@* The shelves of a page, one under the other *@
+<ScrollArea>
+    <div class="shelves">@ChildContent</div>
+</ScrollArea>
+
+@code {
+    #region Properties
+
+    /// <summary>
+    /// The shelves
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    #endregion
+}

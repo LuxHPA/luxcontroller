@@ -1,0 +1,138 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/player"
+@inherits SessionComponent
+@inject MusicCommands Commands
+
+@* The track of the player: its cover over its colours, its title with what is done with it, its artist and its album, and the quality that opens the signal path; the queue takes the right half of the page. What commands the player is in the bar of the track *@
+<MusicPage Title="@L["pages.player"]" HideTitle>
+    @if (Track?.ImageKey is string key)
+    {
+        <Backdrop @key="key" Image="@Addresses.Image(key, Addresses.CoverSide)" />
+    }
+    <PanelHost Panel="@(Queue is null ? null : QueueSide)">
+        <div class="now @(Queue is null ? null : "beside")">
+            <div class="now-track">
+                @if (Track is null)
+                {
+                    <div class="now-cover none"><Chip Side="LuxChips.State" State="ChipState.Idle" /></div>
+                }
+                else
+                {
+                    <Cover Class="now-cover" Images="@Addresses.Images(Track.ImageKey, CoverSide)" Icon="LuxIcons.TrackPlaceholder" />
+                }
+                <div class="now-title">
+                    <TaperTitle Text="@Title" Level="2" Size="LuxType.DisplayMd" />
+                    <div class="now-actions">
+                        @if (Track?.Favorite is bool favorite)
+                        {
+                            <IconButton Icon="@(favorite ? LuxIcons.FavoriteSelected : LuxIcons.Favorite)" Label="@L["player.favorite"]" Selected="favorite" Disabled="Session.Reconnecting"
+                                        OnClick="@(() => Commands.SendAsync(favorite ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite()))" />
+                        }
+                        @if (Track is not null || Radio is not null)
+                        {
+                            <MoreMenu Of="@Title">@Menu</MoreMenu>
+                        }
+                    </div>
+                </div>
+                @if (Track is not null)
+                {
+                    <div class="now-line">
+                        @if (!string.IsNullOrEmpty(Track.Line2))
+                        {
+                            <span class="now-artist" data-marquee><a class="quiet-link marquee-text" href="@Addresses.Artist(Track.ArtistRef, Track.Line2)">@Track.Line2</a></span>
+                        }
+                        @if (!string.IsNullOrEmpty(Track.Line2) && !string.IsNullOrEmpty(Track.Line3))
+                        {
+                            <span class="now-dot"></span>
+                        }
+                        @if (!string.IsNullOrEmpty(Track.Line3))
+                        {
+                            <span class="now-album" data-marquee><a class="quiet-link marquee-text" href="@Addresses.Album(Track.AlbumRef, Track.Line3)">@Track.Line3</a></span>
+                        }
+                    </div>
+                    <SignalLine />
+                }
+            </div>
+        </div>
+    </PanelHost>
+</MusicPage>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The longest side of the cover
+    /// </summary>
+    private const double CoverSide = 600;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The queue, in the panel at the right
+    /// </summary>
+    private RenderFragment QueueSide => @<QueuePanel />;
+
+    /// <summary>
+    /// What the ⋮ offers: where the track leads and the radio from it, the radio that follows the queue, and LuxDSP
+    /// </summary>
+    private RenderFragment Menu => @<text>
+        @if (Track is not null)
+        {
+            <ItemActions Item="@MusicItems.Of(Track)" />
+        }
+        @if (Radio is bool on)
+        {
+            <LuxMenuItem Checked="on" Disabled="Session.Reconnecting" OnClick="@(() => Commands.SendAsync(new PlayerCommand.SetRadio(!on)))">@L["player.radio"]</LuxMenuItem>
+        }
+        @if (Layout.LuxDsp is Uri luxDsp)
+        {
+            <LuxDivider />
+            <LuxMenuItem Icon="LuxIcons.Dsp" Href="@luxDsp.AbsoluteUri">LuxDSP</LuxMenuItem>
+        }
+    </text>;
+
+    /// <summary>
+    /// The player; <see langword="null"/> before the first choice
+    /// </summary>
+    private PlayerSnapshot? Snapshot => this.Session.Player?.Snapshot;
+
+    /// <summary>
+    /// Its track
+    /// </summary>
+    private NowPlaying? Track => this.Snapshot?.NowPlaying;
+
+    /// <summary>
+    /// The title of the track, or why there is none
+    /// </summary>
+    private string Title => this.Track?.Line1 ?? this.L[this.Session.PlayerId is null ? "player.choose" : "player.queueEmpty"];
+
+    /// <summary>
+    /// The radio follows the queue; <see langword="null"/> where the music server has none
+    /// </summary>
+    private bool? Radio => this.Snapshot?.Player.Radio switch
+    {
+        RadioState.On => true,
+        RadioState.Off => false,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The queue is open, in the address of the page
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "queue")]
+    public string? Queue { get; set; }
+
+    /// <summary>
+    /// The layout, which knows the address of LuxDSP
+    /// </summary>
+    [CascadingParameter]
+    public MainLayout Layout { get; set; } = default!;
+
+    #endregion
+}

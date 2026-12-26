@@ -22,9 +22,14 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     #region Constants
 
     /// <summary>
+    /// The key of the text of a command the player did not take
+    /// </summary>
+    public const string CommandFailure = "player.commandFailed";
+
+    /// <summary>
     /// The key of the text of a playlist the music server did not change
     /// </summary>
-    private const string PlaylistFailure = "player.playlistFailed";
+    public const string PlaylistFailure = "player.playlistFailed";
 
     #endregion
 
@@ -35,8 +40,8 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     /// </summary>
     /// <param name="command">The command</param>
     /// <param name="failure">The key of the text of a failure</param>
-    /// <returns>A task that completes when the player took the command or the failure is shown</returns>
-    public Task SendAsync(PlayerCommand command, string failure = "player.commandFailed") =>
+    /// <returns>Whether the player took the command; otherwise the failure is shown</returns>
+    public Task<bool> SendAsync(PlayerCommand command, string failure = CommandFailure) =>
         this.RunOnPlayerAsync(failure, (client, player) => client.CommandAsync(player, command, CancellationToken.None));
 
     /// <summary>
@@ -78,6 +83,21 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     }
 
     /// <summary>
+    /// Saves the queue of the player chosen as a playlist, and confirms it
+    /// </summary>
+    /// <param name="name">The name of the playlist</param>
+    /// <returns>Whether the music server saved it; otherwise the failure is shown</returns>
+    public async Task<bool> SaveQueueAsync(string name)
+    {
+        bool saved = await this.SendAsync(new PlayerCommand.SaveQueue(name));
+
+        this.PlaylistsChanged?.Invoke();
+        if (saved)
+            await toasts.SuccessAsync(texts["player.queueSaved", name]);
+        return saved;
+    }
+
+    /// <summary>
     /// Creates an empty playlist
     /// </summary>
     /// <param name="name">Its name</param>
@@ -100,15 +120,16 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
         this.ChangePlaylistsAsync(client => client.EditPlaylistAsync(playlist.Ref, edit, CancellationToken.None));
 
     /// <summary>
-    /// Moves or removes tracks of a playlist, whose name and whose place among the others stay
+    /// Moves or removes tracks of a list
     /// </summary>
+    /// <param name="list">How the list is edited</param>
     /// <param name="isCurrent">Tells whether the tracks are still where the page shows them</param>
     /// <param name="edit">The change</param>
     /// <returns>Whether the music server did it; otherwise the failure is shown</returns>
-    public async Task<bool> EditTracksAsync(Func<Task<bool>> isCurrent, Func<MusicClient, Task> edit)
+    public async Task<bool> EditTracksAsync(ListEdits list, Func<Task<bool>> isCurrent, Func<MusicClient, Task> edit)
     {
         bool current = false;
-        bool done = await this.RunAsync(PlaylistFailure, async client =>
+        bool done = await this.RunAsync(list.FailedKey, async client =>
         {
             current = await isCurrent();
             if (current)
@@ -116,7 +137,7 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
         });
 
         if (done && !current)
-            await toasts.ErrorAsync(texts[PlaylistFailure], texts["playlist.changed"]);
+            await toasts.ErrorAsync(texts[list.FailedKey], texts[list.ChangedKey]);
         return done && current;
     }
 

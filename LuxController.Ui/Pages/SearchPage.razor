@@ -1,0 +1,93 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@page "/search"
+@inherits ReadComponent<SearchMatches>
+@inject MusicItems Items
+
+@* What a search finds in the library and in the services, by group, each with the way to all of it; those with nothing are left out *@
+<MusicPage Title="@L["player.search"]">
+    @if (Error is not null)
+    {
+        <ReadFailure Error="Error" Retry="ReloadAsync" />
+    }
+    else if (Source is null)
+    {
+        @* Nothing is searched *@
+    }
+    else if (Content is null)
+    {
+        <LoadingThread Label="@L["player.search"]" />
+    }
+    else if (Content.Artists.Count + Content.Albums.Count + Content.Tracks.Count + Content.Playlists.Count == 0)
+    {
+        <EmptyState Title="@L["player.searchEmpty"]" />
+    }
+    else
+    {
+        <ShelfScroll>
+            @Group("artists", Content.Artists.ConvertAll(Items.Of))
+            @Group("albums", Content.Albums.ConvertAll(Items.Of))
+            @if (Content.Tracks.Count > 0)
+            {
+                <TrackShelf Title="@L["player.library.tracks"]" Href="@Addresses.SearchGroup("tracks", Searched!)" Shown="@Content.Tracks.Take(TracksShown).Select(track => Items.Of(track)).ToList()" />
+            }
+            @Group("playlists", Content.Playlists.ConvertAll(Items.Of))
+        </ShelfScroll>
+    }
+</MusicPage>
+
+@code {
+    #region Constants
+
+    /// <summary>
+    /// The tracks shown, few enough to leave the playlists in view
+    /// </summary>
+    private const int TracksShown = 5;
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task<SearchMatches> ReadAsync(CancellationToken cancellation) => this.Session.Reader.SearchAsync(this.Session.MusicPlayerId!, this.Searched!, cancellation);
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// A group of covers
+    /// </summary>
+    /// <param name="group">The group, as the API names the lists of the library</param>
+    /// <param name="items">What it has</param>
+    /// <returns>The shelf; nothing without items</returns>
+    private RenderFragment Group(string group, List<MusicItem> items) => @<text>
+        @if (items.Count > 0)
+        {
+            <ItemShelf @key="group" Title="@L["player.library." + group]" Href="@Addresses.SearchGroup(group, Searched!)" Shown="items" />
+        }
+    </text>;
+
+    #endregion
+
+    #region Properties
+
+    /// <inheritdoc/>
+    protected override object? Source => this.Session.Info is ControlInfo info && this.Session.MusicPlayerId is string player && this.Searched is string text ? (info, player, text) : null;
+
+    /// <summary>
+    /// The text searched, without the spaces around it; <see langword="null"/> for none
+    /// </summary>
+    private string? Searched => string.IsNullOrWhiteSpace(this.Text) ? null : this.Text.Trim();
+
+    /// <summary>
+    /// The text of the search field, in the address
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Text { get; set; }
+
+    #endregion
+}
