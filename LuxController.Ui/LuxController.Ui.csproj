@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>LuxController.Ui</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\luxdesign\LuxHPA.Design.Web\LuxHPA.Design.Web.csproj" />
+  </ItemGroup>
+
+</Project>

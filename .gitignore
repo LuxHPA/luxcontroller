@@ -1,0 +1,14 @@
+/.env
+/data/
+
+# .NET build output
+bin/
+obj/
+
+# Local publish output
+/publish/
+
+# Local files of the OS and the IDE
+.DS_Store
+.idea/
+*.user

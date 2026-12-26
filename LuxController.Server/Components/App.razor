@@ -1,0 +1,45 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxController.Ui
+@using LuxController.Ui.Localization
+@using LuxHPA.Design.Web.Components
+@using LuxHPA.Web.Hosting
+@using Microsoft.Extensions.Localization
+@inject LanguageCookie Language
+@inject IStringLocalizer<Strings> L
+
+@* The document of the pages *@
+<HostPage Title="LuxController" Styles="@s_styles" Disconnected="@L["shell.disconnected"]">
+    <Routes @rendermode="HostPage.Interactive" />
+</HostPage>
+
+@code {
+    #region Static fields
+
+    /// <summary>
+    /// The style sheets of LuxController: those of its components and of the libraries
+    /// </summary>
+    private static readonly string[] s_styles = ["luxcontroller.styles.css"];
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => this.Language.Keep(this.HttpContext, this.HttpContext.Request.IsHttps);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The request the pages are rendered for
+    /// </summary>
+    [CascadingParameter]
+    public HttpContext HttpContext { get; set; } = default!;
+
+    #endregion
+}
