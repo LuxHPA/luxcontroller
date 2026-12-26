@@ -3,7 +3,14 @@
 The web controller of [Lux High Precision Audio](https://luxhpa.github.io): from the browser of a computer it chooses
 the music and controls the players of LuxDSP.
 
-To download, install and use Lux, see [luxhpa.github.io](https://luxhpa.github.io).
+To download, install and use Lux, see [luxhpa.github.io](https://luxhpa.github.io). How to run `luxcontroller` is in
+its manual page, [docs/luxcontroller.8](docs/luxcontroller.8) ([PDF](docs/luxcontroller.pdf)).
+
+## Install
+
+The packages for Debian, Fedora and FreeBSD, the apps for Windows and macOS and the Docker image
+`ghcr.io/luxhpa/luxcontroller`, started by [docker-compose.yml](deploy/docker/docker-compose.yml), serve the pages at
+port 8791 of the computer. LuxController finds LuxDSP on the network; the settings choose another one.
 
 ## Build
 
@@ -16,6 +23,10 @@ for repo in luxcontroller luxapi luxprotocol luxdesign; do git clone https://git
 dotnet build luxcontroller/LuxController.slnx -c Release
 dotnet test luxcontroller/LuxController.slnx
 ```
+
+`luxdesign/packaging/manual.sh luxcontroller luxcontroller.8` renders the manual page into the PDF; it needs groff and
+Ghostscript. The scripts in [deploy](deploy) build the release files, each with its usage at its top; those of a
+platform run on it, as [package.sh](deploy/package.sh) says.
 
 ## Run
 
@@ -31,8 +42,11 @@ proxy is refused.
 | `LUXCONTROLLER_BIND` | Where the pages are served, `127.0.0.1:8791` by default |
 | `LUXCONTROLLER_DATA_DIR` | The folder of the settings, `data` by default |
 | `LUXCONTROLLER_LUXDSP` | The address of LuxDSP until the settings hold a choice, as `192.168.1.10:8790`; without it LuxController finds LuxDSP on the network |
+| `LUXCONTROLLER_LOG_FILE` | A file the log also goes to |
+| `LUXCONTROLLER_EXIT_ON_STDIN_CLOSE` | `true` stops the server when its standard input closes, as the tray app asks |
 
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The interface carries the Geist fonts, under the SIL Open Font License 1.1,
-and the Lucide icons, under the ISC License, from `luxdesign`.
+and the Lucide icons, under the ISC License, from `luxdesign`; the release archives have their licenses in
+`doc/licenses`.

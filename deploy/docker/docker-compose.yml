@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# LuxController on the host network, on port 8791: its search reaches LuxDSP on this
+# host or on the local network. The volume keeps its settings.
+services:
+  luxcontroller:
+    image: ghcr.io/luxhpa/luxcontroller:latest
+    container_name: luxcontroller
+    restart: unless-stopped
+    user: "1000:1000"
+    network_mode: host
+    volumes:
+      - /path/to/luxcontroller:/data:rw

@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="LuxController.Server/LuxController.Server.csproj" />
   <Project Path="LuxController.Server.Tests/LuxController.Server.Tests.csproj" />
+  <Project Path="LuxController.Tray/LuxController.Tray.csproj" />
   <Project Path="LuxController.Ui/LuxController.Ui.csproj" />
 </Solution>

@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+luxcontroller/data/
+luxcontroller/.env
+**/.git
+**/.DS_Store

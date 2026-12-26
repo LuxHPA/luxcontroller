@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LuxController.Tray</RootNamespace>
+    <TrayCommand>luxcontroller</TrayCommand>
+  </PropertyGroup>
+  <Import Project="..\..\luxdesign\LuxHPA.Tray\TrayApp.props" />
+
+</Project>

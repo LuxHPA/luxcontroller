@@ -1,0 +1,122 @@
+.TH LUXCONTROLLER 8 "December 26, 2026" "Lux High Precision Audio" "Lux High Precision Audio Manual"
+.SH NAME
+luxcontroller \- web controller of Lux High Precision Audio
+.SH SYNOPSIS
+.B luxcontroller
+.SH DESCRIPTION
+.B luxcontroller
+serves the pages that choose the music and control the players of LuxDSP, from
+the browser of a computer.
+.PP
+The server takes no options: the environment sets the listener, the paths and
+the log; the LuxDSP to use is found on the network or chosen in the settings
+of its pages.
+It listens on one TCP port, 8791.
+.PP
+By default the port is on the loopback interface; the browsers of the network
+reach a server that listens on
+.BR 0.0.0.0 ,
+as the packages, the Docker image and the LuxController app set it up.
+.PP
+The pages are for the home network only.
+A request from a private, loopback or link-local address, or from a /64 IPv6
+prefix of the server, needs no login.
+Any other request gets 403: one from a public address, and one that carries
+.B X\-Forwarded\-*
+or
+.B Forwarded
+headers.
+.PP
+.B /api/health
+answers 200 while the server runs, whatever its link to LuxDSP.
+.SH ENVIRONMENT
+.TP
+.B LUXCONTROLLER_BIND
+The address of the pages, as
+.IR ipv4 : port
+or
+.RI [ ipv6 ]: port .
+Default
+.BR 127.0.0.1:8791 .
+.TP
+.B LUXCONTROLLER_LUXDSP
+The address of LuxDSP until the settings hold a choice, as
+.BR 192.168.1.10:8790 .
+Without it LuxController finds LuxDSP on the network, with a broadcast on UDP
+port 8790.
+.TP
+.B LUXCONTROLLER_DATA_DIR
+The data directory, created at start.
+Default
+.B data
+in the working directory.
+.TP
+.B LUXCONTROLLER_LOG_FILE
+A file the log is appended to, besides standard output.
+Past 5 MiB it becomes
+.IR file .1,
+replacing the previous one.
+A file that does not open is logged and left out.
+.TP
+.B LUXCONTROLLER_EXIT_ON_STDIN_CLOSE
+.BR true ", " yes " or " 1
+stops the server when standard input closes;
+.BR false ", " no " or " 0
+does not.
+The LuxController app sets it on the server it starts.
+Default off.
+.PP
+An invalid value of the other variables stops the start, naming the variable.
+.SH FILES
+.TP
+.IB data /settings.json
+The settings.
+.TP
+.IB data /keys/
+The keys of the antiforgery tokens of the pages.
+.TP
+.I /etc/luxcontroller/luxcontroller.env
+The environment of the systemd service
+.BR luxcontroller ,
+from the deb and rpm packages, which enable and start it; data in
+.IR /var/lib/luxcontroller .
+.TP
+.I /usr/local/etc/luxcontroller.env
+The environment of the rc.d service
+.BR luxcontroller ,
+from the FreeBSD package; data in
+.IR /var/db/luxcontroller .
+.TP
+.I %LOCALAPPDATA%\eLuxController
+.TQ
+.I \(ti/Library/Application Support/LuxController
+The data and the log
+.I luxcontroller.log
+of the LuxController app on Windows and on macOS.
+.SH EXIT STATUS
+.TP
+0
+The server stopped in order, on SIGINT, SIGTERM or SIGQUIT (Ctrl+C or
+Ctrl+Break on Windows), or when standard input closed with
+.BR LUXCONTROLLER_EXIT_ON_STDIN_CLOSE .
+.TP
+1
+An error: an invalid environment, a listener that cannot bind.
+It is printed on standard error as
+.BI "Error: " message .
+.SH EXAMPLES
+Serve the browsers of the network, with the LuxDSP at 192.168.1.10:
+.PP
+.EX
+LUXCONTROLLER_BIND=0.0.0.0:8791 LUXCONTROLLER_LUXDSP=192.168.1.10:8790 \e
+LUXCONTROLLER_DATA_DIR=/srv/luxcontroller luxcontroller
+.EE
+.PP
+Start the service at boot on FreeBSD:
+.PP
+.EX
+sysrc luxcontroller_enable=YES
+service luxcontroller start
+.EE
+.SH SEE ALSO
+.BR luxdsp (8)

@@ -8,6 +8,13 @@ path = [
     "**/*.csproj",
     "**/*.md",
     "**/*.resx",
+    "**/*.png",
+    "**/*.ico",
+    "**/*.icns",
+    "deploy/docker/Dockerfile.dockerignore",
+    "deploy/service.env",
+    "docs/luxcontroller.8",
+    "docs/luxcontroller.pdf",
 ]
 SPDX-FileCopyrightText = "2026 Simone Filippini <info@simonefilippini.it>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
