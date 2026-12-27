@@ -40,10 +40,10 @@
     <value>{0} items</value>
   </data>
   <data name="playlist.changed" xml:space="preserve">
-    <value>The playlist has changed in the meantime</value>
+    <value>The playlist has changed</value>
   </data>
   <data name="queue.changed" xml:space="preserve">
-    <value>The queue has changed in the meantime</value>
+    <value>The queue has changed</value>
   </data>
   <data name="shell.home" xml:space="preserve">
     <value>LuxController, go to Home</value>
@@ -70,7 +70,7 @@
     <value>Settings not saved</value>
   </data>
   <data name="problems.loginNeeded" xml:space="preserve">
-    <value>LuxDSP asks for a sign-in</value>
+    <value>LuxDSP requires sign-in</value>
   </data>
   <data name="problems.notFound" xml:space="preserve">
     <value>LuxDSP not found</value>
