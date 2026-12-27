@@ -1,18 +1,17 @@
 # LuxController
 
-The controller of [Lux High Precision Audio](https://luxhpa.github.io): it chooses the music and controls the players of
-LuxDSP, from the browser of a computer. On Windows and macOS it is an app with its own window, which also plays on the
-computer.
+The controller of [Lux High Precision Audio](https://luxhpa.github.io): browse your music and
+control the players connected to LuxDSP from a web browser. On Windows and macOS it is a desktop app, which is also a
+player.
 
-To download, install and use Lux, see [luxhpa.github.io](https://luxhpa.github.io). How to run `luxcontroller` is in
-its manual page, [docs/luxcontroller.8](docs/luxcontroller.8) ([PDF](docs/luxcontroller.pdf)).
+For downloads and the user guide, see [luxhpa.github.io](https://luxhpa.github.io). To run `luxcontroller`, see its
+manual page, [docs/luxcontroller.8](docs/luxcontroller.8) ([PDF](docs/luxcontroller.pdf)).
 
 ## Install
 
-The packages for Debian, Fedora and FreeBSD and the Docker image `ghcr.io/luxhpa/luxcontroller`, started by
-[docker-compose.yml](deploy/docker/docker-compose.yml), serve the pages at port 8791 of the computer. The apps for
-Windows and macOS show them in their window. LuxController finds LuxDSP on the network; the settings choose another
-one.
+The Debian, Fedora and FreeBSD packages and the Docker image `ghcr.io/luxhpa/luxcontroller`, which you can start with
+[docker-compose.yml](deploy/docker/docker-compose.yml), serve the web interface on port 8791. The Windows and macOS apps
+show it in their own window. LuxController finds LuxDSP on the network; you can choose a different one in the settings.
 
 ## Build
 
@@ -37,22 +36,21 @@ platform run on it, as [package.sh](deploy/package.sh) says.
 LUXCONTROLLER_BIND=0.0.0.0:8791 dotnet run --project luxcontroller/LuxController.Server
 ```
 
-The pages are at port 8791 of the computer, for the home network only: a request from a public address or through a
-proxy is refused.
+The web interface is on port 8791, for the home network only: requests from a public address or through a proxy are
+refused.
 
 | Variable | Value |
 |---|---|
-| `LUXCONTROLLER_BIND` | Where the pages are served, `127.0.0.1:8791` by default |
-| `LUXCONTROLLER_DATA_DIR` | The folder of the settings, `data` by default |
-| `LUXCONTROLLER_LUXDSP` | The address of LuxDSP until the settings hold a choice, as `192.168.1.10:8790`; without it LuxController finds LuxDSP on the network |
-| `LUXCONTROLLER_LOG_FILE` | A file the log also goes to |
-| `LUXCONTROLLER_EXIT_ON_STDIN_CLOSE` | `true` stops the server when its standard input closes, as the app for Windows and macOS asks |
-| `LUXCONTROLLER_LOCAL_PLAYER` | `true` adds the computer to the players of LuxDSP, on Windows and macOS, as the app asks |
+| `LUXCONTROLLER_BIND` | The address and port to listen on, `127.0.0.1:8791` by default |
+| `LUXCONTROLLER_DATA_DIR` | The settings folder, `data` by default |
+| `LUXCONTROLLER_LUXDSP` | The LuxDSP to use until you choose one in the settings, such as `192.168.1.10:8790`; by default, the one found on the network |
+| `LUXCONTROLLER_LOG_FILE` | An additional log file |
+| `LUXCONTROLLER_EXIT_ON_STDIN_CLOSE` | `true` stops the server when its standard input closes; set by the Windows and macOS app |
+| `LUXCONTROLLER_LOCAL_PLAYER` | `true` makes the computer a LuxDSP player on Windows and macOS; set by the app |
 
-The app, `LuxController.App`, starts the server it finds published in `server` next to its executable.
+The app, `LuxController.App`, starts the published server from the `server` folder next to its executable.
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). The interface carries the Geist fonts, under the SIL Open Font License 1.1,
-and the Lucide icons, under the ISC License, from `luxdesign`; the release archives have their licenses in
-`doc/licenses`.
+GPL-3.0-or-later, see [LICENSE](LICENSE). The interface includes the Geist fonts (SIL Open Font License 1.1) and
+the Lucide icons (ISC License) from `luxdesign`. The release archives include these licenses in `doc/licenses`.
