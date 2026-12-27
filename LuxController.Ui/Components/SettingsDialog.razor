@@ -9,11 +9,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject ILuxDspLink Link
 @inject Toasts Toasts
 
-@* The settings of this LuxController, the same for every browser: which LuxDSP it uses *@
+@* The settings: which LuxDSP this LuxController uses, the same for every browser, then the language and the theme of this one, in force at once *@
 <LuxDialog @ref="_dialog" Title="@L["settings.title"]" Width="520">
     <HeaderContent><CloseButton OnClick="@(() => _dialog!.HideAsync())" /></HeaderContent>
     <ChildContent>
         <LuxDspField Label="LuxDSP" @bind-Value="_choice" />
+        <div class="browser">
+            <LanguageSelect />
+            <ThemeSelect />
+        </div>
         <div class="rows">
             <a class="row" href="@WebPages.SUPPORT" target="_blank" rel="noopener">@L["settings.support"]<LuxIcon Icon="LuxIcons.OpensOutside" /></a>
             <dl class="data-rows"><KeyValue Key="@L["settings.version"]" Mono>@s_version</KeyValue></dl>

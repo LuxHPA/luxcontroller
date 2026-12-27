@@ -89,7 +89,7 @@ public static class ControllerHost
         app.UseMiddleware<HomeGate>();
         app.UseRequestLocalization();
         app.UseAntiforgery();
-        // The tray app and a monitor ask whether the server answers, whatever its link to LuxDSP
+        // The app and a monitor ask whether the server answers, whatever its link to LuxDSP
         app.MapHealthChecks("/api/health");
         ImageEndpoints.Map(app);
         app.MapStaticAssets();

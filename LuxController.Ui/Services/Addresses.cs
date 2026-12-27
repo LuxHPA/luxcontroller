@@ -33,6 +33,20 @@ public static class Addresses
 
     #endregion
 
+    #region Static fields
+
+    /// <summary>
+    /// The lists of the library, in the order of their tabs
+    /// </summary>
+    public static readonly IReadOnlyList<string> Library = ["artists", "albums", "tracks", "genres", "favorites", "added", "played"];
+
+    /// <summary>
+    /// The first parts of the addresses of the pages of the library: its lists, and what is reached outside them
+    /// </summary>
+    public static readonly IReadOnlyCollection<string> InLibrary = [.. Library, "artist", "genre", FavoriteAlbums];
+
+    #endregion
+
     #region Public methods
 
     /// <summary>

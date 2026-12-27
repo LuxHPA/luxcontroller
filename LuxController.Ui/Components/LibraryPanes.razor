@@ -4,7 +4,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @* The artists or the genres of the library, with the one chosen beside them *@
-<MusicPage Title="@L["player.library." + List]">
+<MusicPage Title="@L["player.roots.library"]">
+    <LibraryTabs Active="@List" />
     <MasterDetail Chosen="@(Ref is not null)">
         <List><LibraryList List="@List" RowHref="Row" Chosen="@Ref" /></List>
         <Detail>

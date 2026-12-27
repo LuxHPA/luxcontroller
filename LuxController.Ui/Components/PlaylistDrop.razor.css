@@ -1,0 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* What stands in place of the playlists, level with their names. */
+.list-note { display: flex; align-items: center; min-height: var(--lux-row-menu); padding: 0 var(--lux-space-16); font: var(--lux-type-secondary); color: var(--lux-text-2); }

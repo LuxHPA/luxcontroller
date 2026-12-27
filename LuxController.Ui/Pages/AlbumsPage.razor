@@ -6,4 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @page "/albums"
 
 @* The albums of the library *@
-<MusicPage Title="@L["player.library.albums"]"><LibraryList List="albums" Covers /></MusicPage>
+<MusicPage Title="@L["player.roots.library"]">
+    <LibraryTabs Active="albums" />
+    <LibraryList List="albums" Covers />
+</MusicPage>

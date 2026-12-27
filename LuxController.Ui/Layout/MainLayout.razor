@@ -13,36 +13,30 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <LFrame NavigationLabel="@L["navigation.title"]">
     <Destinations>
         <NavItem Href="" Match="NavLinkMatch.All" Label="@L["tabs.home"]" Icon="LuxIcons.Home" />
-        <NavGroup Label="@L["player.roots.library"]">
-            <NavItem Disabled="@(!Session.Linked)" Href="artists" Label="@L["player.library.artists"]" Icon="LuxIcons.Artist" />
-            <NavItem Disabled="@(!Session.Linked)" Href="albums" Label="@L["player.library.albums"]" Icon="LuxIcons.Album" />
-            <NavItem Disabled="@(!Session.Linked)" Href="tracks" Label="@L["player.library.tracks"]" Icon="LuxIcons.TrackPlaceholder" />
-            <NavItem Disabled="@(!Session.Linked)" Href="genres" Label="@L["player.library.genres"]" Icon="LuxIcons.Genre" />
-            <PlaylistBranch @ref="_playlists" />
-        </NavGroup>
-        <NavGroup Label="@L["navigation.collections"]">
-            <NavItem Disabled="@(!Session.Linked)" Href="favorites" Label="@L["player.roots.favorites"]" Icon="LuxIcons.Favorite" />
-            <NavItem Disabled="@(!Session.Linked)" Href="added" Label="@L["pages.added"]" Icon="LuxIcons.RecentlyAdded" />
-            <NavItem Disabled="@(!Session.Linked)" Href="played" Label="@L["pages.played"]" Icon="LuxIcons.RecentlyPlayed" />
-            @if (Session.Info?.Services == true)
-            {
-                <NavItem Href="services" Label="@L["player.roots.services"]" Icon="LuxIcons.Services" />
-            }
-            @if (Session.Info?.Radio == true)
-            {
-                <NavItem Href="radio" Label="@L["player.roots.radio"]" Icon="LuxIcons.Radio" />
-            }
-        </NavGroup>
+        <NavItem Disabled="@(!Session.Linked)" Href="@Session.Library" Sections="Addresses.InLibrary" Label="@L["player.roots.library"]" Icon="LuxIcons.Album" />
+        <PlaylistDrop @ref="_playlists" Disabled="@(!Session.Linked)" />
+        @if (Session.Info?.Services == true)
+        {
+            <NavItem Href="services" Label="@L["player.roots.services"]" Icon="LuxIcons.Services" />
+        }
+        @if (Session.Info?.Radio == true)
+        {
+            <NavItem Href="radio" Label="@L["player.roots.radio"]" Icon="LuxIcons.Radio" />
+        }
     </Destinations>
     <Commands>
         <StemCommandBar>
-            <Before>
+            <ChildContent>
                 <StemCommand Label="LuxDSP" Href="@(LuxDsp?.AbsoluteUri ?? string.Empty)" Disabled="@(LuxDsp is null)"><Icon><LuxIcon Icon="LuxIcons.Dsp" /></Icon></StemCommand>
-                <LanguageCommand />
-            </Before>
-            <After>
                 <StemCommand Label="@L["settings.title"]" OnClick="OpenSettingsAsync"><Icon><LuxIcon Icon="LuxIcons.Settings" /></Icon></StemCommand>
-            </After>
+            </ChildContent>
+            <Items>
+                @if (LuxDsp is not null)
+                {
+                    <LuxMenuItem Href="@LuxDsp.AbsoluteUri" Icon="LuxIcons.Dsp">LuxDSP</LuxMenuItem>
+                }
+                <LuxMenuItem Icon="LuxIcons.Settings" OnClick="OpenSettingsAsync">@L["settings.title"]</LuxMenuItem>
+            </Items>
         </StemCommandBar>
     </Commands>
     <ChildContent>
@@ -73,9 +67,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private MusicDialogs? _dialogs;
 
     /// <summary>
-    /// The playlists in the navigation
+    /// The destination of the playlists
     /// </summary>
-    private PlaylistBranch? _playlists;
+    private PlaylistDrop? _playlists;
 
     #endregion
 
@@ -88,8 +82,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
     public Task OpenSettingsAsync() => this._settings!.ShowAsync();
 
     /// <summary>
-    /// Takes items dropped on the bar of the track, which queues them, or on a playlist of the navigation, which takes
-    /// their tracks
+    /// Takes items dropped on the bar of the track, which queues them, or on a playlist beside the stem, which
+    /// takes their tracks
     /// </summary>
     /// <param name="drop">What they are dropped on</param>
     /// <param name="read">Reads the items, in their order</param>

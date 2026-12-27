@@ -1,0 +1,97 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@using LuxHPA.Api.Client
+@inject BrowserSession Session
+
+@* The destination of the playlists: the page of all of them, and beside it, while tracks are dragged, those that take them, read again each time they open *@
+<NavDrop Href="playlists" Label="@L["player.library.playlists"]" ListLabel="@L["player.addToPlaylist"]" Icon="LuxIcons.Playlist" Disabled="@Disabled" Opened="ReadAsync">
+    @if (_failed)
+    {
+        <div class="list-note" role="alert">@L["player.browseFailed"]</div>
+    }
+    else if (_playlists is { Count: 0 })
+    {
+        <div class="list-note">@L["player.listEmpty"]</div>
+    }
+    else if (_playlists is not null)
+    {
+        @foreach (Playlist playlist in _playlists)
+        {
+            <DropRow @key="playlist.Ref" Target="@Target(playlist)" Label="@playlist.Name" />
+        }
+    }
+    else
+    {
+        <div class="list-note"><LoadingThread Label="@L["player.library.playlists"]" /></div>
+    }
+</NavDrop>
+
+@code {
+    #region Fields
+
+    /// <summary>
+    /// The playlists that take tracks; <see langword="null"/> before the first reading
+    /// </summary>
+    private List<Playlist>? _playlists;
+
+    /// <summary>
+    /// The last reading failed
+    /// </summary>
+    private bool _failed;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// The playlist items are dropped on
+    /// </summary>
+    /// <param name="target">The name the drop has for it</param>
+    /// <returns>The playlist; <see langword="null"/> for one that is gone</returns>
+    public Playlist? Find(string target) => this._playlists?.Find(playlist => Target(playlist) == target);
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The name a drop has for a playlist, the address of its page
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <returns>The name</returns>
+    private static string Target(Playlist playlist) => Addresses.Playlist(playlist.Ref);
+
+    /// <summary>
+    /// Reads the playlists; those of before stay until the new ones are there
+    /// </summary>
+    /// <returns>A task that completes when they are read</returns>
+    private async Task ReadAsync()
+    {
+        this._failed = false;
+        try
+        {
+            this._playlists = await this.Session.Reader.EditablePlaylistsAsync(CancellationToken.None).ToListAsync();
+        }
+        catch (Exception error)
+        {
+            if (!SessionClient.IsUnanswered(error))
+                throw;
+            this._failed = true;
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The page cannot be opened, as while LuxDSP is not found
+    /// </summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    #endregion
+}

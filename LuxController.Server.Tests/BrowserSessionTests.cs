@@ -30,7 +30,7 @@ public sealed class BrowserSessionTests
         string? cause = null;
         session.Changed += () => cause = session.Cause;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("it-IT");
-        session.Start(new KeptChoices("luxplayer-1", "Old name", false), action =>
+        session.Start(new KeptChoices("luxplayer-1", "Old name", "artists"), action =>
         {
             lock (dispatcher)
                 action();

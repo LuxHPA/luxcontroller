@@ -16,7 +16,7 @@ using LuxHPA.Web.Hosting;
 string? logPath = Environment.GetEnvironmentVariable("LUXCONTROLLER_LOG_FILE");
 string? logProblem = null;
 FileLog? fileLog = logPath is not null && LogFile.Open(logPath, out logProblem) is LogFile file ? new FileLog(file) : null;
-// The tray app that starts the server keeps the file, not the standard error
+// The app that starts the server keeps the file, not the standard error
 if (fileLog is not null)
     AppDomain.CurrentDomain.UnhandledException += (_, arguments) => fileLog.CreateLogger("LuxController").LogError("{Exception}", arguments.ExceptionObject);
 try

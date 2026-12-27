@@ -13,10 +13,10 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="pages.added" xml:space="preserve">
-    <value>Recently added</value>
+    <value>Added</value>
   </data>
   <data name="pages.played" xml:space="preserve">
-    <value>Recently played</value>
+    <value>Played</value>
   </data>
   <data name="pages.player" xml:space="preserve">
     <value>Player</value>
@@ -53,12 +53,6 @@
   </data>
   <data name="navigation.title" xml:space="preserve">
     <value>Navigation</value>
-  </data>
-  <data name="navigation.collections" xml:space="preserve">
-    <value>Collections</value>
-  </data>
-  <data name="navigation.playlists" xml:space="preserve">
-    <value>List of the playlists</value>
   </data>
   <data name="player.choose" xml:space="preserve">
     <value>Choose a player</value>

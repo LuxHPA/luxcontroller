@@ -1,0 +1,50 @@
+@*
+SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+SPDX-License-Identifier: GPL-3.0-or-later
+*@
+
+@inject BrowserSession Session
+@inject NavigationManager Navigation
+
+@* The lists of the library, each a tab at its own address; the browser keeps the last one *@
+<LuxTabs Class="content-tabs" AriaLabel="@L["player.roots.library"]" ActiveId="@Active" ActiveIdChanged="@(tab => Navigation.NavigateTo(tab))">
+    @foreach (string list in Addresses.Library)
+    {
+        <LuxTab @key="list" Id="@list" Header="@L[TextKey(list)]" />
+    }
+</LuxTabs>
+
+@code {
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task OnAfterRenderAsync(bool firstRender) => this.Session.OpenLibraryAsync(this.Active);
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The text that names a list
+    /// </summary>
+    /// <param name="list">Its address</param>
+    /// <returns>The key of the text</returns>
+    private static string TextKey(string list) => list switch
+    {
+        "favorites" => "player.roots.favorites",
+        "added" or "played" => "pages." + list,
+        _ => "player.library." + list,
+    };
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The tab of the page, by the address of its page
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Active { get; set; } = string.Empty;
+
+    #endregion
+}

@@ -10,7 +10,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject MusicItems Items
 
 @* A catalog of the music server at any of its levels: the favorites, the services, the radio, a service or a folder, the last two under the path that leads to them. A name is in the address, as only the level above tells it; the path is in the entry of the history *@
-<MusicPage Title="@Title">
+<MusicPage Title="@(InLibrary ? L["player.roots.library"] : Title)">
+    @if (InLibrary)
+    {
+        <LibraryTabs Active="@Root" />
+    }
     @if (Session.Info is ControlInfo info && Session.MusicPlayerId is string player)
     {
         <MusicList Source="@((info, player, Here))" Read="@((offset, count, cancellation) => ReadAsync(player, offset, count, cancellation))" Label="@Title" Opened="Open" Path="@(Inside ? LevelsAbove : null)" />
@@ -19,6 +23,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @code {
     #region Constants
+
+    /// <summary>
+    /// The place of the favorites
+    /// </summary>
+    private const string Favorites = "favorites";
 
     /// <summary>
     /// The place of the online services
@@ -111,12 +120,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private bool Inside => this.Service is not null || this.Folder is not null;
 
     /// <summary>
+    /// The page is a tab of the library, as the favorites are
+    /// </summary>
+    private bool InLibrary => this.Root == Favorites && !this.Inside;
+
+    /// <summary>
     /// The first level
     /// </summary>
     private PathLevel Top => new PathLevel(this.L["player.roots." + this.Root], this.Root);
 
     /// <summary>
-    /// The title of the page
+    /// The name of the level
     /// </summary>
     private string Title => this.Inside && !string.IsNullOrEmpty(this.Name) ? this.Name : this.Top.Name;
 

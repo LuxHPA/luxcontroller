@@ -86,7 +86,7 @@ public sealed class BrowserSession : IDisposable
         this._culture = new BrowserCulture();
         this.PlayerId = kept.PlayerId;
         this.PlayerName = kept.PlayerName;
-        this.PlaylistsOpen = kept.PlaylistsOpen;
+        this.Library = kept.Library;
         this._link.Changed += this.OnChanged;
         this._hub.Changed += this.OnChanged;
         this.Refresh();
@@ -107,14 +107,17 @@ public sealed class BrowserSession : IDisposable
     }
 
     /// <summary>
-    /// Opens or closes the playlists in the navigation, now and at the next visit
+    /// Remembers the list of the library open, now and at the next visit
     /// </summary>
-    /// <param name="open">Whether they are open</param>
-    /// <returns>A task that completes when the browser keeps the choice</returns>
-    public Task OpenPlaylistsAsync(bool open)
+    /// <param name="list">Its address</param>
+    /// <returns>A task that completes when the browser keeps it</returns>
+    public Task OpenLibraryAsync(string list)
     {
-        this.PlaylistsOpen = open;
-        return this._script.KeepAsync(KeptChoices.PlaylistsCookie, open ? KeptChoices.OpenValue : string.Empty);
+        if (list == this.Library)
+            return Task.CompletedTask;
+        this.Library = list;
+        this.Changed?.Invoke();
+        return this._script.KeepAsync(KeptChoices.LibraryCookie, list);
     }
 
     /// <summary>
@@ -186,9 +189,9 @@ public sealed class BrowserSession : IDisposable
     public string? MusicPlayerId { get; private set; }
 
     /// <summary>
-    /// The playlists are open in the navigation
+    /// The address of the last list of the library opened
     /// </summary>
-    public bool PlaylistsOpen { get; private set; }
+    public string Library { get; private set; } = Addresses.Library[0];
 
     /// <summary>
     /// The player chosen, as LuxDSP told it last; <see langword="null"/> while it is not listed

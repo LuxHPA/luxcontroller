@@ -6,8 +6,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject BrowserSession Session
 @inject MusicItems Items
 
-@* The whole of a shelf of albums of Home *@
-<MusicPage Title="@Title">
+@* The whole of a shelf of albums of Home, some of them tabs of the library *@
+<MusicPage Title="@(Tab is null ? Title : L["player.roots.library"])">
+    @if (Tab is not null)
+    {
+        <LibraryTabs Active="@Tab" />
+    }
     @if (Session.Info is ControlInfo info && Session.MusicPlayerId is string player)
     {
         <MusicList Source="@((info, Section, player))" Label="@Title" Covers
@@ -19,7 +23,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Properties
 
     /// <summary>
-    /// The title
+    /// The name of the shelf, the title of a page of its own
     /// </summary>
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
@@ -29,6 +33,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     [Parameter, EditorRequired]
     public LibrarySection Section { get; set; }
+
+    /// <summary>
+    /// Its tab of the library; <see langword="null"/> for a page of its own
+    /// </summary>
+    [Parameter]
+    public string? Tab { get; set; }
 
     #endregion
 }

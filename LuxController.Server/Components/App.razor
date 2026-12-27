@@ -13,7 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @inject IStringLocalizer<Strings> L
 
 @* The document of the pages *@
-<HostPage Title="LuxController" Styles="@s_styles" Disconnected="@L["shell.disconnected"]">
+<HostPage Title="LuxController" Icon="luxcontroller" Styles="@s_styles" Disconnected="@L["shell.disconnected"]">
     <Routes Kept="@KeptChoices.Read(name => HttpContext.Request.Cookies[name])" @rendermode="HostPage.Interactive" />
 </HostPage>
 

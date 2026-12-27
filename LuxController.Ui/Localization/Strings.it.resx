@@ -54,12 +54,6 @@
   <data name="navigation.title" xml:space="preserve">
     <value>Navigazione</value>
   </data>
-  <data name="navigation.collections" xml:space="preserve">
-    <value>Raccolte</value>
-  </data>
-  <data name="navigation.playlists" xml:space="preserve">
-    <value>Elenco delle playlist</value>
-  </data>
   <data name="player.choose" xml:space="preserve">
     <value>Scegli un player</value>
   </data>

@@ -10,7 +10,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 else
 {
-    <ChipButton Side="LuxFrame.Wide.FootChip" Icon="LuxIcons.Play" OnClick="@(() => Layout.Dialogs.RunAsync(MusicAction.PlayNow, Item))">@L[MusicActions.TextKey(MusicAction.PlayNow)]</ChipButton>
+    <TileButton Side="LuxFrame.Desktop.FootTile" Icon="LuxIcons.Play" OnClick="@(() => Layout.Dialogs.RunAsync(MusicAction.PlayNow, Item))">@L[MusicActions.TextKey(MusicAction.PlayNow)]</TileButton>
     @foreach (MusicAction action in Shown.Where(Item.Actions.Contains))
     {
         <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => Layout.Dialogs.RunAsync(action, Item))">@L[MusicActions.TextKey(action)]</LuxButton>

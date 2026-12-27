@@ -53,7 +53,7 @@ public sealed class StartupConfig
     public required Uri? LuxDsp { get; init; }
 
     /// <summary>
-    /// Stops the server when its standard input closes, as the tray app that starts it as a child process asks
+    /// Stops the server when its standard input closes, as the app that starts it as a child process asks
     /// </summary>
     public bool ExitOnStdinClose { get; init; }
 
