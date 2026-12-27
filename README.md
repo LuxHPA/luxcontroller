@@ -11,8 +11,8 @@ its manual page, [docs/luxcontroller.8](docs/luxcontroller.8) ([PDF](docs/luxcon
 
 The packages for Debian, Fedora and FreeBSD and the Docker image `ghcr.io/luxhpa/luxcontroller`, started by
 [docker-compose.yml](deploy/docker/docker-compose.yml), serve the pages at port 8791 of the computer. The apps for
-Windows and macOS show them in their window and serve no other computer. LuxController finds LuxDSP on the network; the
-settings choose another one.
+Windows and macOS show them in their window. LuxController finds LuxDSP on the network; the settings choose another
+one.
 
 ## Build
 
