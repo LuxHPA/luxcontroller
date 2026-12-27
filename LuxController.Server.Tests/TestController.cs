@@ -16,7 +16,7 @@ using System.Net;
 namespace LuxController.Server.Tests;
 
 /// <summary>
-/// A LuxController on the loopback interface, with a data folder of its own and the LuxDSP servers a test puts on its
+/// A LuxController for this computer, or for its network, with a data folder of its own and the LuxDSP servers a test puts on its
 /// network
 /// </summary>
 internal sealed class TestController : IAsyncDisposable
@@ -56,10 +56,11 @@ internal sealed class TestController : IAsyncDisposable
     /// <param name="luxDsp">The address of the environment</param>
     /// <param name="network">The LuxDSP servers of the network</param>
     /// <param name="dataDirectory">The data folder</param>
-    private TestController(Uri? luxDsp, List<Uri> network, string dataDirectory)
+    /// <param name="bind">The interface it listens on</param>
+    private TestController(Uri? luxDsp, List<Uri> network, string dataDirectory, IPAddress bind)
     {
         this.DataDirectory = dataDirectory;
-        StartupConfig config = new StartupConfig { Bind = new IPEndPoint(IPAddress.Loopback, 0), DataDirectory = dataDirectory, LuxDsp = luxDsp };
+        StartupConfig config = new StartupConfig { Bind = new IPEndPoint(bind, 0), DataDirectory = dataDirectory, LuxDsp = luxDsp };
         WebApplicationBuilder builder = ControllerHost.CreateBuilder([], config, (_, _) => network.ConvertAll(address => new DiscoveredServer(
             new DiscoverAnswer(address.Authority, ProtocolVersion.Current, null, (ushort)address.Port), address.Host)));
         builder.Logging.ClearProviders();
@@ -77,12 +78,14 @@ internal sealed class TestController : IAsyncDisposable
     /// <param name="luxDsp">The address of the environment</param>
     /// <param name="network">The LuxDSP servers of the network, which the test can change</param>
     /// <param name="dataDirectory">The data folder of a controller before; a new one by default</param>
+    /// <param name="bind">The interface it listens on; the loopback one by default</param>
     /// <returns>The controller</returns>
-    public static async Task<TestController> StartAsync(Uri? luxDsp = null, List<Uri>? network = null, string? dataDirectory = null)
+    public static async Task<TestController> StartAsync(Uri? luxDsp = null, List<Uri>? network = null, string? dataDirectory = null, IPAddress? bind = null)
     {
-        TestController controller = new TestController(luxDsp, network ?? [], dataDirectory ?? Directory.CreateTempSubdirectory("luxcontroller-").FullName);
+        TestController controller = new TestController(
+            luxDsp, network ?? [], dataDirectory ?? Directory.CreateTempSubdirectory("luxcontroller-").FullName, bind ?? IPAddress.Loopback);
         await controller._app.StartAsync();
-        controller.Http.BaseAddress = new Uri(controller._app.Urls.Single());
+        controller.Http.BaseAddress = new UriBuilder(controller._app.Urls.Single()) { Host = "127.0.0.1" }.Uri;
         return controller;
     }
 

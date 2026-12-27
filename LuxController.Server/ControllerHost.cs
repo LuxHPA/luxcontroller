@@ -13,8 +13,8 @@ using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Web.Player;
 using LuxHPA.Design.Web.Services;
 using LuxHPA.Web.Hosting;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Localization;
+using System.Net;
 
 namespace LuxController.Server;
 
@@ -34,24 +34,15 @@ public static class ControllerHost
     /// <returns>The builder of the host</returns>
     public static WebApplicationBuilder CreateBuilder(string[] args, StartupConfig config, ServerSearch search)
     {
-        // The files of the interface are found next to the executable, whatever the working directory
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            Args = args,
-            ApplicationName = typeof(ControllerHost).Assembly.GetName().Name,
-            ContentRootPath = AppContext.BaseDirectory,
-        });
-        builder.WebHost.UseStaticWebAssets();
-        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(config.Bind));
+        WebApplicationBuilder builder = PageServer.CreateBuilder(args, config.Bind, typeof(ControllerHost).Assembly.GetName().Name);
+        // A site can give its name the address of this computer: a server for this computer alone answers to its own names
+        if (IPAddress.IsLoopback(config.Bind.Address))
+            builder.Configuration["AllowedHosts"] = "127.0.0.1;localhost;[::1]";
         // The console and the file of Program hold the log on every system, without the event log of Windows
         builder.Logging.ClearProviders().AddConsole();
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
-        // The keys of the antiforgery tokens stay in the data folder across restarts and updates; the application name,
-        // in place of the install folder, lets a moved installation read them
-        builder.Services.AddDataProtection()
-            .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(config.DataDirectory, "keys")))
-            .SetApplicationName("LuxController");
+        builder.Services.AddPageKeys(config.DataDirectory, "LuxController");
         builder.Services.AddSingleton<LocalNetworks>();
         builder.Services.AddHealthChecks();
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();

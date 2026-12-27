@@ -34,6 +34,27 @@ public sealed class AccessTests
         Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(controller, path, "Forwarded", "for=192.168.1.20"));
     }
 
+    /// <summary>
+    /// A server for this computer alone answers to the names of this computer, so that a site whose name was given its
+    /// address reaches neither the pages nor their WebSockets; one for the network answers to any name
+    /// </summary>
+    /// <param name="path">The address asked</param>
+    /// <param name="served">The status of a request that is taken; the circuits have none by that id</param>
+    [Theory]
+    [InlineData("/", HttpStatusCode.OK)]
+    [InlineData("/api/health", HttpStatusCode.OK)]
+    [InlineData("/_blazor?id=none", HttpStatusCode.NotFound)]
+    public async Task AnswersToItsOwnNames(string path, HttpStatusCode served)
+    {
+        await using TestController local = await TestController.StartAsync();
+        await using TestController network = await TestController.StartAsync(bind: IPAddress.Any);
+
+        foreach (string host in new[] { "127.0.0.1", "localhost", "[::1]" })
+            Assert.Equal(served, await StatusAsync(local, path, "Host", $"{host}:{local.Http.BaseAddress!.Port}"));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(local, path, "Host", $"rebound.example:{local.Http.BaseAddress!.Port}"));
+        Assert.Equal(served, await StatusAsync(network, path, "Host", "music.example"));
+    }
+
     #endregion
 
     #region Private methods

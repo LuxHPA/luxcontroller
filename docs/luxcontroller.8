@@ -15,7 +15,8 @@ the log; the LuxDSP to use is found on the network or chosen in the settings
 of its pages.
 It listens on one TCP port, 8791.
 .PP
-By default the port is on the loopback interface; the browsers of the network
+By default the port is on the loopback interface, where the server answers to
+the names 127.0.0.1, localhost and [::1] alone; the browsers of the network
 reach a server that listens on
 .BR 0.0.0.0 ,
 as the packages and the Docker image set it up.
@@ -107,6 +108,10 @@ from the FreeBSD package; data in
 The data and the log
 .I luxcontroller.log
 of the LuxController app on Windows and on macOS.
+.I window.json
+there keeps the place of the window and the choices made in its pages, and
+.IR webview/ ,
+on Windows, the data of the engine that shows them.
 .SH EXIT STATUS
 .TP
 0

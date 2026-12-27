@@ -88,7 +88,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
                 : Results.Text($"{key} {size}", "image/png");
         });
         this._app.MapGet("/api/player", () => Results.Json(
-            new ControlInfo("Music", ControlState.Connected, false, true, false, Services: true), ApiJsonContext.Relaxed.ControlInfo));
+            new ControlInfo("Music", ControlState.Connected, false, true, false, Radio: false), ApiJsonContext.Relaxed.ControlInfo));
         this._app.MapHub<PlayersHub>("/hubs/live");
     }
 
