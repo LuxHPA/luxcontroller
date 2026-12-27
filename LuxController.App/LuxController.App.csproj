@@ -19,6 +19,11 @@
     <AvaloniaResource Include="..\..\luxdesign\LuxHPA.Design\Fonts\Geist[wght].ttf" Link="Assets/Geist.ttf" />
   </ItemGroup>
 
+  <!-- The files of the data folder, as the server writes its own, without the web framework of its library -->
+  <ItemGroup>
+    <Compile Include="..\..\luxdesign\LuxHPA.Web.Hosting\DataFile.cs" Link="DataFile.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
     <ProjectReference Include="..\..\luxdesign\LuxHPA.Desktop\LuxHPA.Desktop.csproj" />

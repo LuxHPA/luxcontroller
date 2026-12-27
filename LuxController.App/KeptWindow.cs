@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Web.Hosting;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -29,27 +30,15 @@ public sealed record KeptWindow(int Port)
     /// <param name="folder">The data folder</param>
     /// <param name="port">The port of the first start</param>
     /// <returns>What it kept, or the port alone at the first start and with a file that is not JSON</returns>
-    public static KeptWindow Read(string folder, int port)
-    {
-        string path = Path.Combine(folder, FILE);
-        if (!File.Exists(path))
-            return new KeptWindow(port);
-        try
-        {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), KeptWindowJson.Default.KeptWindow) ?? new KeptWindow(port);
-        }
-        catch (JsonException)
-        {
-            return new KeptWindow(port);
-        }
-    }
+    public static KeptWindow Read(string folder, int port) =>
+        DataFile.Read(Path.Combine(folder, FILE), new KeptWindow(port), KeptWindowJson.Default.KeptWindow);
 
     /// <summary>
     /// Keeps it for the next start
     /// </summary>
     /// <param name="folder">The data folder</param>
     public void Write(string folder) =>
-        File.WriteAllText(Path.Combine(folder, FILE), JsonSerializer.Serialize(this, KeptWindowJson.Default.KeptWindow));
+        DataFile.Write(Path.Combine(folder, FILE), this, KeptWindowJson.Default.KeptWindow);
 
     #endregion
 

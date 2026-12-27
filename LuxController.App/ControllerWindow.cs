@@ -39,6 +39,16 @@ public sealed class ControllerWindow : Window
     private const double SMALLEST_HEIGHT = 560;
 
     /// <summary>
+    /// The height of the title bar the window is moved by
+    /// </summary>
+    private const double TITLE_BAR = 28;
+
+    /// <summary>
+    /// The width of the title bar the pointer needs on a screen to move the window
+    /// </summary>
+    private const double SMALLEST_GRIP = 100;
+
+    /// <summary>
     /// Makes a page part of the window: it tells the app its local storage, now and at each change, and the menu of the
     /// engine opens only in a text field
     /// </summary>
@@ -109,7 +119,7 @@ public sealed class ControllerWindow : Window
         this.Width = kept.Bounds?.Width ?? FIRST_WIDTH;
         this.Height = kept.Bounds?.Height ?? FIRST_HEIGHT;
         this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (kept.Bounds is WindowBounds bounds && this.Screens.ScreenFromPoint(new PixelPoint(bounds.X, bounds.Y)) is not null)
+        if (kept.Bounds is WindowBounds bounds && this.Screens.All.Any(screen => CanBeMoved(bounds, screen)))
         {
             this.WindowStartupLocation = WindowStartupLocation.Manual;
             this.Position = new PixelPoint(bounds.X, bounds.Y);
@@ -210,6 +220,21 @@ public sealed class ControllerWindow : Window
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Whether enough of the title bar is on a screen to move the window from there: half its height, for the width of
+    /// <see cref="SMALLEST_GRIP"/>
+    /// </summary>
+    /// <param name="bounds">The place and the size of the window</param>
+    /// <param name="screen">The screen</param>
+    /// <returns>True when it is</returns>
+    private static bool CanBeMoved(WindowBounds bounds, Screen screen)
+    {
+        PixelSize bar = PixelSize.FromSize(new Size(bounds.Width, TITLE_BAR), screen.Scaling);
+        PixelRect shown = new PixelRect(new PixelPoint(bounds.X, bounds.Y), bar).Intersect(screen.WorkingArea);
+
+        return shown.Width >= SMALLEST_GRIP * screen.Scaling && shown.Height >= bar.Height / 2;
+    }
 
     /// <summary>
     /// Goes on from a page just loaded: from the empty one to the pages, once their storage is back, and from the first

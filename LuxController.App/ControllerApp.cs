@@ -87,19 +87,17 @@ public sealed class ControllerApp : Application
 
         DesktopServer server = new DesktopServer(this._product, this._settings);
         _ = RunAsync(server, window);
+        // Off this thread, which waits for the server while the app closes
+        CancellationTokenSource closing = new CancellationTokenSource();
+        _ = Task.Run(() => RunningApp.ListenAsync(this._settings, () => Dispatcher.UIThread.Post(window.BringForward), closing.Token));
         // The window is already closed: the app ends once its server has stopped in order
-        desktop.Exit += (_, _) => Task.Run(server.StopAsync).Wait();
-
-        _ = RunningApp.ListenAsync(this._settings, () => Dispatcher.UIThread.Post(window.BringForward));
-        IActivatableLifetime? activation = this.TryGetFeature<IActivatableLifetime>();
-        if (activation is not null)
+        desktop.Exit += (_, _) =>
         {
-            activation.Activated += (_, activated) =>
-            {
-                if (activated.Kind == ActivationKind.Reopen)
-                    window.BringForward();
-            };
-        }
+            closing.Cancel();
+            Task.Run(server.StopAsync).Wait();
+        };
+
+        this.OnReopen(window.BringForward);
         if (OperatingSystem.IsMacOS())
             NativeMenu.SetMenu(window, Menus(window));
         base.OnFrameworkInitializationCompleted();

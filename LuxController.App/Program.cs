@@ -16,7 +16,8 @@ public static class Program
     #region Public methods
 
     /// <summary>
-    /// Runs the app, once per user: a second start brings the window of the running one forward and ends
+    /// Runs the app, once per user: a second start brings the window of the running one forward and
+    /// ends, or waits for the one that is closing
     /// </summary>
     /// <param name="args">The arguments of the app, none</param>
     /// <returns>The exit code</returns>
@@ -25,12 +26,9 @@ public static class Program
     {
         DesktopProduct product = new DesktopProduct("LuxController", "luxcontroller", 8791) { HealthPath = "api/health" };
         ServerSettings settings = ServerSettings.FromEnvironment(product).With("LOCAL_PLAYER", "true");
-        FileStream? instance = DesktopApp.TryHold(settings);
+        FileStream? instance = RunningApp.Replace(settings);
         if (instance is null)
-        {
-            RunningApp.Open(settings);
             return 0;
-        }
         using (instance)
         {
             KeptWindow kept = KeptWindow.Read(settings.DataDirectory, product.Port);

@@ -27,7 +27,7 @@ public static class RunningApp
     #region Static fields
 
     /// <summary>
-    /// The time the running app has to answer, past which the second start ends all the same
+    /// The time the running app has to answer, past which it is starting or closing
     /// </summary>
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(2);
 
@@ -36,10 +36,49 @@ public static class RunningApp
     #region Public methods
 
     /// <summary>
+    /// Makes this process the app of the user, once the one that is closing has ended
+    /// </summary>
+    /// <param name="settings">The data folder they share</param>
+    /// <returns>The file held, as <see cref="DesktopApp.TryHold"/>, or <see langword="null"/> when the running app came forward</returns>
+    public static FileStream? Replace(ServerSettings settings)
+    {
+        FileStream? instance;
+
+        while ((instance = DesktopApp.TryHold(settings)) is null)
+        {
+            if (TryOpen(settings))
+                return null;
+        }
+        return instance;
+    }
+
+    /// <summary>
+    /// Waits for the second starts until the app closes
+    /// </summary>
+    /// <param name="settings">The data folder they share</param>
+    /// <param name="opened">Called at each second start</param>
+    /// <param name="closing">The app is closing: the next start waits for it to end</param>
+    public static async Task ListenAsync(ServerSettings settings, Action opened, CancellationToken closing)
+    {
+        while (true)
+        {
+            await using NamedPipeServerStream pipe = new NamedPipeServerStream(
+                Name(settings), PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await pipe.WaitForConnectionAsync(closing);
+            opened();
+        }
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
     /// Asks the running app to bring its window forward
     /// </summary>
     /// <param name="settings">The data folder they share</param>
-    public static void Open(ServerSettings settings)
+    /// <returns>Whether it answered</returns>
+    private static bool TryOpen(ServerSettings settings)
     {
         // Windows lets a process come forward only when the one the user just started allows it
         if (OperatingSystem.IsWindows())
@@ -48,32 +87,13 @@ public static class RunningApp
         try
         {
             pipe.Connect(s_patience);
+            return true;
         }
         catch (TimeoutException)
         {
-            // The running app is ending
+            return false;
         }
     }
-
-    /// <summary>
-    /// Waits for the second starts as long as the app runs
-    /// </summary>
-    /// <param name="settings">The data folder they share</param>
-    /// <param name="opened">Called at each second start</param>
-    public static async Task ListenAsync(ServerSettings settings, Action opened)
-    {
-        while (true)
-        {
-            await using NamedPipeServerStream pipe = new NamedPipeServerStream(
-                Name(settings), PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            await pipe.WaitForConnectionAsync();
-            opened();
-        }
-    }
-
-    #endregion
-
-    #region Private methods
 
     /// <summary>
     /// The name of the pipe, one for each data folder and short enough for the socket it is on macOS
