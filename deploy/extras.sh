@@ -17,7 +17,6 @@ add_options() {
       # shellcheck source=/dev/null
       . "$repo/../luxplayer/deploy/output-library.sh"
       prepare_output "$1"
-      options+=("${output_options[@]}")
       ;;
   esac
 }
