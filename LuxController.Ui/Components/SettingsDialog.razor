@@ -24,7 +24,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             <div class="rows"><LuxSwitch Label="@L["settings.localPlayer"]" Value="player.Enabled" ValueChanged="@(enabled => EnableAsync(player, enabled))" /></div>
         }
         <div class="rows">
-            <a class="row" href="@WebPages.SUPPORT" target="_blank" rel="noopener">@L["settings.support"]<LuxIcon Icon="LuxIcons.OpensOutside" /></a>
+            <SupportLink />
             <dl class="data-rows"><KeyValue Key="@L["settings.version"]" Mono>@s_version</KeyValue></dl>
         </div>
     </ChildContent>
