@@ -4,7 +4,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @inject MusicCommands Commands
-@inject Formats Formats
 
 @* The volume of a player: a bar over its levels, − and + for a player that goes by steps and tells no level, the mute alone where there is nothing else to move, nothing for a fixed one *@
 @if (Volume is { Kind: VolumeKind.Absolute, Scale.Count: > 1 })
@@ -74,9 +73,7 @@ else if (Volume.Kind != VolumeKind.Fixed)
     /// <summary>
     /// The level shown, in dB
     /// </summary>
-    private string Level => (this._moving is double index ? this.Volume.Scale![(int)index] : this.Volume.Value) is double level
-        ? this.Formats.DbLabel(level)
-        : "−∞ dB";
+    private string Level => Formats.VolumeLabel(this._moving is double index ? this.Volume.Scale![(int)index] : this.Volume.Value);
 
     /// <summary>
     /// The volume as LuxDSP told it last
