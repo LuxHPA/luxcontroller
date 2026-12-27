@@ -60,6 +60,9 @@
   <data name="player.none" xml:space="preserve">
     <value>No players</value>
   </data>
+  <data name="settings.localPlayer" xml:space="preserve">
+    <value>Play on this computer</value>
+  </data>
   <data name="settings.version" xml:space="preserve">
     <value>Version</value>
   </data>

@@ -8,7 +8,11 @@
 
 using LuxController.Server;
 using LuxController.Server.Configuration;
+#if LOCAL_PLAYER
+using LuxController.Server.LocalPlayer;
+#endif
 using LuxController.Server.Logging;
+using LuxController.Ui.Services;
 using LuxHPA.Protocol.Discovery;
 using LuxHPA.Web.Hosting;
 
@@ -25,6 +29,14 @@ try
     WebApplicationBuilder builder = ControllerHost.CreateBuilder(args, config, DiscoverySearch.Ask);
     if (fileLog is not null)
         builder.Logging.AddProvider(fileLog);
+#if LOCAL_PLAYER
+    if (config.LocalPlayer)
+    {
+        builder.Services.AddSingleton<LocalPlayerService>();
+        builder.Services.AddSingleton<ILocalPlayer>(services => services.GetRequiredService<LocalPlayerService>());
+        builder.Services.AddHostedService(services => services.GetRequiredService<LocalPlayerService>());
+    }
+#endif
     WebApplication app = ControllerHost.Build(builder);
     if (logProblem is not null)
         app.Logger.LogError("the log file cannot be opened path={Path} error={Error}", logPath, logProblem);

@@ -60,6 +60,9 @@
   <data name="player.none" xml:space="preserve">
     <value>Nessun player</value>
   </data>
+  <data name="settings.localPlayer" xml:space="preserve">
+    <value>Suona su questo computer</value>
+  </data>
   <data name="settings.version" xml:space="preserve">
     <value>Versione</value>
   </data>

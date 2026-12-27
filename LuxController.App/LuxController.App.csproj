@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Not the name of the product: on a case-insensitive file system that name is the one of the server -->
+  <PropertyGroup>
+    <AssemblyName>luxcontroller-app</AssemblyName>
+    <AppIcon>luxcontroller</AppIcon>
+  </PropertyGroup>
+  <Import Project="..\..\luxdesign\LuxHPA.Desktop\DesktopApp.props" />
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\..\luxdesign\LuxHPA.Design\Fonts\Geist[wght].ttf" Link="Assets/Geist.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
+    <ProjectReference Include="..\..\luxdesign\LuxHPA.Desktop\LuxHPA.Desktop.csproj" />
+  </ItemGroup>
+
+</Project>

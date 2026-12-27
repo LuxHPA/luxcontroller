@@ -1,4 +1,4 @@
-.TH LUXCONTROLLER 8 "December 26, 2026" "Lux High Precision Audio" "Lux High Precision Audio Manual"
+.TH LUXCONTROLLER 8 "December 27, 2026" "Lux High Precision Audio" "Lux High Precision Audio Manual"
 .SH NAME
 luxcontroller \- web controller of Lux High Precision Audio
 .SH SYNOPSIS
@@ -7,6 +7,8 @@ luxcontroller \- web controller of Lux High Precision Audio
 .B luxcontroller
 serves the pages that choose the music and control the players of LuxDSP, from
 the browser of a computer.
+On Windows and on macOS it is the server of the LuxController app, which shows
+the pages in its own window, and it holds the player of that computer.
 .PP
 The server takes no options: the environment sets the listener, the paths and
 the log; the LuxDSP to use is found on the network or chosen in the settings
@@ -16,7 +18,8 @@ It listens on one TCP port, 8791.
 By default the port is on the loopback interface; the browsers of the network
 reach a server that listens on
 .BR 0.0.0.0 ,
-as the packages, the Docker image and the LuxController app set it up.
+as the packages and the Docker image set it up.
+The server of the app answers its computer alone.
 .PP
 The pages are for the home network only.
 A request from a private, loopback or link-local address, or from a /64 IPv6
@@ -65,12 +68,23 @@ stops the server when standard input closes;
 does not.
 The LuxController app sets it on the server it starts.
 Default off.
+.TP
+.B LUXCONTROLLER_LOCAL_PLAYER
+.BR true ", " yes " or " 1
+adds this computer to the players of LuxDSP, on Windows and on macOS, while
+the settings of the pages leave it on.
+The LuxController app sets it on the server it starts.
+Default off.
 .PP
 An invalid value of the other variables stops the start, naming the variable.
 .SH FILES
 .TP
 .IB data /settings.json
 The settings.
+.TP
+.IB data /player/
+The settings of the player of this computer and its ID, by which LuxDSP knows
+it.
 .TP
 .IB data /keys/
 The keys of the antiforgery tokens of the pages.

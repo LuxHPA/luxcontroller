@@ -30,6 +30,7 @@ public sealed class StartupConfig
             LuxDsp = luxDsp is null ? null : LuxDspAddress.Parse(luxDsp)?.Root
                 ?? throw new InvalidOperationException("LUXCONTROLLER_LUXDSP must be a host and a port such as 192.168.1.10:8790"),
             ExitOnStdinClose = EnvironmentVariables.Switch("LUXCONTROLLER_EXIT_ON_STDIN_CLOSE"),
+            LocalPlayer = EnvironmentVariables.Switch("LUXCONTROLLER_LOCAL_PLAYER"),
         };
     }
 
@@ -56,6 +57,11 @@ public sealed class StartupConfig
     /// Stops the server when its standard input closes, as the app that starts it as a child process asks
     /// </summary>
     public bool ExitOnStdinClose { get; init; }
+
+    /// <summary>
+    /// Runs the player of this computer, as the app for Windows and macOS asks
+    /// </summary>
+    public bool LocalPlayer { get; init; }
 
     #endregion
 }

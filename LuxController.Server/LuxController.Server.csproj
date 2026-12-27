@@ -10,6 +10,19 @@
   </PropertyGroup>
   <Import Project="..\..\luxdesign\LuxHPA.Web.Hosting\ServerApp.props" />
 
+  <!-- The server of the app for Windows and macOS holds the player of the computer; the others only control -->
+  <PropertyGroup>
+    <LocalPlayer Condition="$(RuntimeIdentifier.StartsWith('win-')) or $(RuntimeIdentifier.StartsWith('osx-'))">true</LocalPlayer>
+    <LocalPlayer Condition="'$(RuntimeIdentifier)' == '' and ($([MSBuild]::IsOSPlatform('Windows')) or $([MSBuild]::IsOSPlatform('OSX')))">true</LocalPlayer>
+    <DefineConstants Condition="'$(LocalPlayer)' == 'true'">$(DefineConstants);LOCAL_PLAYER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LocalPlayer)' == 'true'">
+    <ProjectReference Include="..\..\luxplayer\LuxHPA.Player\LuxHPA.Player.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LocalPlayer)' != 'true'">
+    <Compile Remove="LocalPlayer\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\LuxController.Ui\LuxController.Ui.csproj" />
     <ProjectReference Include="..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
