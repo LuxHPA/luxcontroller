@@ -6,7 +6,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @page "/"
 @inherits ReadComponent<List<HomeShelf>>
 @using LuxHPA.Api.Client
-@using LuxHPA.Api.Json
 @inject MusicItems Items
 
 @* The shelves of the music of the player chosen, each with the way to its whole list; those with nothing are left out *@
@@ -45,7 +44,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     protected override async Task<List<HomeShelf>> ReadAsync(CancellationToken cancellation)
     {
         string player = this.Session.MusicPlayerId!;
-        List<(LibrarySection Section, Task<List<MusicItem>> Items)> readings = LibraryLayout.Shelves(this.Session.Info).Select(section => (section, this.ReadAsync(section, player, cancellation))).ToList();
+        List<(LibrarySection Section, Task<List<MusicItem>> Items)> readings = LibraryLayout.Shelves(this.Session.Info).Select(section => (section, this.Session.Reader.HomeShelfAsync(section, player, this.Items.Of, this.Items.Of, cancellation))).ToList();
         List<HomeShelf> shelves = new List<HomeShelf>();
         Exception? failure = null;
 
@@ -71,17 +70,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// Reads a shelf
-    /// </summary>
-    /// <param name="section">The shelf</param>
-    /// <param name="player">The id of the player on the music server</param>
-    /// <param name="cancellation">Cancels the reading</param>
-    /// <returns>Its items</returns>
-    private async Task<List<MusicItem>> ReadAsync(LibrarySection section, string player, CancellationToken cancellation) => section == LibrarySection.Playlists
-        ? (await this.Session.Reader.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellation)).Items.ConvertAll(this.Items.Of)
-        : (await this.Session.Reader.CollectionAsync(section, player, 0, LibraryLayout.SHELF_SIZE, cancellation)).Items.ConvertAll(this.Items.Of);
 
     /// <summary>
     /// The address of the whole list of a shelf

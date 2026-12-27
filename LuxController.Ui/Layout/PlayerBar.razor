@@ -98,24 +98,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     #endregion
 
-    #region Public methods
-
-    /// <inheritdoc/>
-    public override void Dispose()
-    {
-        this.Navigation.LocationChanged -= this.OnLocationChanged;
-        base.Dispose();
-    }
-
-    #endregion
-
     #region Protected methods
 
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        this.Navigation.LocationChanged += this.OnLocationChanged;
         this.Read();
     }
 
@@ -151,13 +139,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         this._envelope = envelope;
         this._channels = envelope is null ? [] : [envelope.Left, envelope.Right];
     }
-
-    /// <summary>
-    /// Draws whether the queue is open in the page the browser goes to
-    /// </summary>
-    /// <param name="sender">The navigation</param>
-    /// <param name="args">The new address</param>
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => this.StateHasChanged();
 
     /// <summary>
     /// What the repeat of the bar shows
@@ -215,7 +196,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// The queue is open
     /// </summary>
-    private bool QueueOpen => this.Navigation.ToBaseRelativePath(this.Navigation.Uri) == Addresses.Queue;
+    private bool QueueOpen => this.Queue is not null;
 
     /// <summary>
     /// What the bar shows
@@ -231,6 +212,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
             return this.Track is null ? TrackBarState.Empty : TrackBarState.Ready;
         }
     }
+
+    /// <summary>
+    /// The queue in the address of the page, open when it is there
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "queue")]
+    public string? Queue { get; set; }
 
     #endregion
 }

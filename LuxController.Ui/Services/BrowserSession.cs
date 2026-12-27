@@ -52,6 +52,11 @@ public sealed class BrowserSession : IDisposable
     /// </summary>
     private IPlayerWatch? _watch;
 
+    /// <summary>
+    /// The circuit ended; a change can still be on its way to the dispatcher
+    /// </summary>
+    private bool _disposed;
+
     #endregion
 
     #region Constructor
@@ -130,6 +135,7 @@ public sealed class BrowserSession : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        this._disposed = true;
         this._link.Changed -= this.OnChanged;
         this._hub.Changed -= this.OnChanged;
         this._watch?.Dispose();
@@ -156,6 +162,9 @@ public sealed class BrowserSession : IDisposable
     /// </summary>
     private void Refresh()
     {
+        if (this._disposed)
+            return;
+
         PlayerEntry? listed = this._hub.Players.FirstOrDefault(player => player.LuxDspPlayerId == this.PlayerId);
 
         if (listed is not null)

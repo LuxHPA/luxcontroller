@@ -24,7 +24,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <ChildContent>
         @if (Session.MusicPlayerId is string player)
         {
-            <MusicList @ref="_list" Source="@player" Read="ReadAsync" Label="@L["player.queueTitle"]" InQueue Edits="@(Session.Info?.EditableQueue == true ? s_edits(player) : null)" ToolsChanged="@(tools => _tools = tools)" />
+            <MusicList @ref="_list" Source="@player" Read="ReadAsync" Label="@L["player.queueTitle"]" InQueue Edits="@(Session.Info?.EditableQueue == true ? s_edits(player) : null)" Edited="FollowAsync" ToolsChanged="@(tools => _tools = tools)" />
         }
     </ChildContent>
 </SidePanel>

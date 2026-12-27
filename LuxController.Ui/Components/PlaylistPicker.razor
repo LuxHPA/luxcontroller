@@ -77,9 +77,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
     public async Task ShowAsync(IReadOnlyList<MusicItem> items)
     {
         CancellationTokenSource reading = new CancellationTokenSource();
+        List<MusicItem> playlists = new List<MusicItem>();
 
         this._items = items;
-        this._playlists = [];
+        this._playlists = playlists;
         this._reading = reading;
         this._loading = true;
         await this._dialog!.ShowAsync();
@@ -88,13 +89,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
             try
             {
                 await foreach (Playlist playlist in client.EditablePlaylistsAsync(reading.Token))
-                    this._playlists.Add(this.Items.Of(playlist));
+                    playlists.Add(this.Items.Of(playlist));
             }
             catch (OperationCanceledException) when (reading.IsCancellationRequested)
             {
                 // The dialog closed before the end
             }
         });
+        // The dialog can be open again by now, with a reading of its own
+        if (this._reading != reading)
+            return;
         this._loading = false;
         this.StateHasChanged();
     }
@@ -104,11 +108,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Private methods
 
     /// <summary>
-    /// Adds the items to a playlist and closes the dialog
+    /// Adds the items to a playlist and closes the dialog, which stays when the failure is shown
     /// </summary>
     /// <param name="playlist">The playlist</param>
-    /// <returns>Whether the music server added them; otherwise the failure is shown and the dialog stays</returns>
-    private async Task<bool> AddAsync(Playlist playlist)
+    /// <returns>A task that completes when the music server added them or the failure is shown</returns>
+    private async Task AddAsync(Playlist playlist)
     {
         this._adding = true;
         this.StateHasChanged();
@@ -116,7 +120,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         this._adding = false;
         if (added)
             await this._dialog!.HideAsync();
-        return added;
     }
 
     #endregion
@@ -127,7 +130,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// Asks the name of a new playlist, creates it and goes on with it
     /// </summary>
     [Parameter, EditorRequired]
-    public Func<Func<Playlist, Task<bool>>, Task> Create { get; set; } = default!;
+    public Func<Func<Playlist, Task>, Task> Create { get; set; } = default!;
 
     #endregion
 }

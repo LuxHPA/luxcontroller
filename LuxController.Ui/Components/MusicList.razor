@@ -166,6 +166,16 @@ else
     private bool _editing;
 
     /// <summary>
+    /// The list changed on the music server during the edit
+    /// </summary>
+    private bool _changed;
+
+    /// <summary>
+    /// The part in view was left without its items after a failure
+    /// </summary>
+    private bool _unread;
+
+    /// <summary>
     /// The first item, which says whether all of them can be dragged
     /// </summary>
     private MusicItem? _sample;
@@ -188,20 +198,23 @@ else
             this._selection.Clear();
         await this.LoadAsync();
         if (this._items?.Total > 0)
-            await Task.WhenAll(this._table?.RefreshAsync() ?? Task.CompletedTask, this._list?.RefreshAsync() ?? Task.CompletedTask);
+            await this.RefreshAsync();
         await this.PickAsync();
     }
 
     /// <summary>
     /// Reads again a list that changed on the music server; what is selected stays when it is where it was
     /// </summary>
-    /// <returns>Whether it is read; a list this page is editing is read when the edit is done</returns>
+    /// <returns>Whether it is read; during an edit it is not, and <see cref="Edited"/> tells when to ask again</returns>
     public async Task<bool> FollowAsync()
     {
         bool kept = false;
 
         if (this._editing)
+        {
+            this._changed = true;
             return false;
+        }
         if (this._items is null)
         {
             await this.StartAsync();
@@ -216,7 +229,10 @@ else
             // The reading that follows says why
         }
         if (this._editing)
+        {
+            this._changed = true;
             return false;
+        }
         await this.ReloadAsync(kept);
         return true;
     }
@@ -233,6 +249,9 @@ else
         return Equals(this.Arrangement, this._arrangement) ? Task.CompletedTask : this.ArrangeAsync();
     }
 
+    /// <inheritdoc/>
+    protected override Task OnAfterRenderAsync(bool firstRender) => this._unread ? this.RefreshAsync() : Task.CompletedTask;
+
     #endregion
 
     #region Private methods
@@ -241,7 +260,7 @@ else
     /// Reads the list from its start, in place of the one drawn
     /// </summary>
     /// <returns>A task that completes when the first items are drawn, or the failure is</returns>
-    private Task StartAsync()
+    private async Task StartAsync()
     {
         this._source = this.Source;
         this._arrangement = this.Arrangement;
@@ -249,9 +268,10 @@ else
         this._error = null;
         this._letters = [];
         this._first = 0;
-        this._selection.Clear();
+        this._selection.Reset();
         this._formats.Clear();
-        return this.LoadAsync();
+        await this.PickAsync();
+        await this.LoadAsync();
     }
 
     /// <summary>
@@ -261,10 +281,20 @@ else
     private async Task ArrangeAsync()
     {
         this._arrangement = this.Arrangement;
-        this._selection.Clear();
+        this._selection.Reset();
         await this.LoadAsync();
         if (this._items?.Total > 0 && Equals(this._arrangement, this.Arrangement))
             await Task.WhenAll(this._table?.ResetAsync() ?? Task.CompletedTask, this._list?.ResetAsync() ?? Task.CompletedTask);
+    }
+
+    /// <summary>
+    /// Reads the part in view again, where it is
+    /// </summary>
+    /// <returns>A task that completes when its items are drawn</returns>
+    private Task RefreshAsync()
+    {
+        this._unread = false;
+        return Task.WhenAll(this._table?.RefreshAsync() ?? Task.CompletedTask, this._list?.RefreshAsync() ?? Task.CompletedTask);
     }
 
     /// <summary>
@@ -323,7 +353,7 @@ else
 
     /// <summary>
     /// Reads the part of the list in view. A reading that fails says so and waits for the retry, while the part stays
-    /// empty; scrolling elsewhere leaves it
+    /// empty; scrolling elsewhere leaves it. Without a retry the part is read again when the list is drawn next
     /// </summary>
     /// <param name="request">The part</param>
     /// <returns>Its items, and how many the list has</returns>
@@ -344,13 +374,17 @@ else
             {
                 if (request.CancellationToken.IsCancellationRequested || !SessionClient.IsUnanswered(error))
                     throw;
-                TaskCompletionSource retry = new TaskCompletionSource();
+                TaskCompletionSource<bool> retry = new TaskCompletionSource<bool>();
                 await this.Commands.ReadFailedAsync(error, () =>
                 {
-                    retry.TrySetResult();
+                    retry.TrySetResult(true);
                     return Task.CompletedTask;
-                });
-                await retry.Task.WaitAsync(request.CancellationToken);
+                }, () => retry.TrySetResult(false));
+                if (await retry.Task.WaitAsync(request.CancellationToken))
+                    continue;
+                this._unread = true;
+                // The list takes a reading cancelled by its own request as one to leave
+                throw new OperationCanceledException(request.CancellationToken);
             }
         }
     }
@@ -458,6 +492,10 @@ else
         bool done = await this.Commands.EditTracksAsync(this.Edits!, () => this._items!.IsCurrentAsync(places, CancellationToken.None), edit);
         await this.ReloadAsync(done && keepSelection);
         this._editing = false;
+        if (!this._changed)
+            return;
+        this._changed = false;
+        await this.Edited.InvokeAsync();
     }
 
     /// <summary>
@@ -490,10 +528,11 @@ else
     #region Properties
 
     /// <summary>
-    /// The actions on the items selected
+    /// The actions on the items selected. The page that shows them can draw them once more while the list gives way to
+    /// another, without items yet
     /// </summary>
     private RenderFragment SelectionTools => @<SelectionBar Selection="_selection" SelectionChanged="PickAsync">
-        @foreach (MusicAction action in _items!.Known(_selection).SelectMany(item => item.Actions).Distinct().Where(MusicActions.TakesMany).Order())
+        @foreach (MusicAction action in (_items?.Known(_selection) ?? []).SelectMany(item => item.Actions).Distinct().Where(MusicActions.TakesMany).Order())
         {
             <LuxButton @key="action" Appearance="LuxButtonAppearance.GhostSmall" OnClick="@(() => Layout.Dialogs.RunAsync(action, () => ReadAsync(_selection)))">@L[MusicActions.TextKey(action)]</LuxButton>
         }
@@ -644,6 +683,12 @@ else
     /// </summary>
     [Parameter]
     public ListEdits? Edits { get; set; }
+
+    /// <summary>
+    /// Raised at the end of an edit during which <see cref="FollowAsync"/> was asked
+    /// </summary>
+    [Parameter]
+    public EventCallback Edited { get; set; }
 
     /// <summary>
     /// What stands above a list without a head, in the row that gives way to the actions on the items selected

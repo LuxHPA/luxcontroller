@@ -168,9 +168,10 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     /// </summary>
     /// <param name="error">The failure</param>
     /// <param name="retry">Reads it again</param>
+    /// <param name="closed">Told when the failure is no longer shown, after the start of <paramref name="retry"/> when it is asked</param>
     /// <returns>A task that completes when the failure is shown</returns>
-    public Task ReadFailedAsync(Exception error, Func<Task> retry) =>
-        toasts.ErrorAsync(texts["player.browseFailed"], texts.Cause(error), new ToastAction(texts["common.retry"], retry));
+    public Task ReadFailedAsync(Exception error, Func<Task> retry, Action? closed = null) =>
+        toasts.ErrorAsync(texts["player.browseFailed"], texts.Cause(error), new ToastAction(texts["common.retry"], retry, closed));
 
     #endregion
 

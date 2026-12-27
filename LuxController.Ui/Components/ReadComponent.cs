@@ -112,7 +112,7 @@ public abstract class ReadComponent<T> : SessionComponent
         if (this.Source is not object source || source.Equals(this._source))
             return;
         this._source = source;
-        _ = this.ReloadAsync();
+        _ = this.ReadAgainAsync();
     }
 
     /// <summary>
@@ -121,7 +121,23 @@ public abstract class ReadComponent<T> : SessionComponent
     private void OnPlaylistsChanged()
     {
         if (this._source is not null)
-            _ = this.ReloadAsync();
+            _ = this.ReadAgainAsync();
+    }
+
+    /// <summary>
+    /// Reads the content again on behalf of nobody who waits for it: what goes wrong reaches the circuit from here
+    /// </summary>
+    /// <returns>A task that completes when the content is drawn, or the failure is</returns>
+    private async Task ReadAgainAsync()
+    {
+        try
+        {
+            await this.ReloadAsync();
+        }
+        catch (Exception error)
+        {
+            await this.DispatchExceptionAsync(error);
+        }
     }
 
     #endregion

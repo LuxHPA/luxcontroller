@@ -174,7 +174,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     /// <returns>A task that completes when the dialog is open</returns>
     public Task CreatePlaylistAsync() =>
-        this.CreatePlaylistAsync(_ => Task.FromResult(true));
+        this.CreatePlaylistAsync(_ => Task.CompletedTask);
 
     /// <summary>
     /// Asks the name of the playlist the queue is saved as, and saves it
@@ -201,10 +201,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// Asks the name of a new playlist, creates it and goes on with it
     /// </summary>
-    /// <param name="created">What is done with the playlist; the dialog stays open when it was not done</param>
+    /// <param name="created">What is done with the playlist, which tells its failures; the dialog closes in any case, as the playlist is there</param>
     /// <returns>A task that completes when the dialog is open</returns>
-    private Task CreatePlaylistAsync(Func<Playlist, Task<bool>> created) =>
-        this.AskNameAsync(this.L["player.newPlaylist"], this.L["player.createPlaylist"], string.Empty, async name => await this.Commands.CreatePlaylistAsync(name) is Playlist playlist && await created(playlist));
+    private Task CreatePlaylistAsync(Func<Playlist, Task> created) =>
+        this.AskNameAsync(this.L["player.newPlaylist"], this.L["player.createPlaylist"], string.Empty, async name =>
+        {
+            if (await this.Commands.CreatePlaylistAsync(name) is not Playlist playlist)
+                return false;
+            await created(playlist);
+            return true;
+        });
 
     /// <summary>
     /// Asks the name of a playlist

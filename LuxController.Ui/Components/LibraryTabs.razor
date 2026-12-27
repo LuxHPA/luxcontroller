@@ -31,9 +31,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>The key of the text</returns>
     private static string TextKey(string list) => list switch
     {
-        "favorites" => "player.roots.favorites",
         "added" or "played" => "pages." + list,
-        _ => "player.library." + list,
+        _ => LibraryLayout.TextKey(Enum.Parse<LibrarySection>(list, true)),
     };
 
     #endregion

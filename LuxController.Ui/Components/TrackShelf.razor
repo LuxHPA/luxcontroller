@@ -36,7 +36,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     protected override void OnParametersSet()
     {
         if (!this.Shown.Select(track => track.Ref).SequenceEqual(this._shown.Select(track => track.Ref)))
-            this._selection.Clear();
+            this._selection.Reset();
         this._shown = this.Shown;
     }
 

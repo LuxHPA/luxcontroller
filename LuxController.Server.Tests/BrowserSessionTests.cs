@@ -4,6 +4,7 @@
 using LuxController.Ui.Services;
 using LuxHPA.Api;
 using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace LuxController.Server.Tests;
@@ -46,6 +47,39 @@ public sealed class BrowserSessionTests
         await luxDsp.SendPlayersAsync(FakeLuxDsp.Kitchen("zone-2"));
         await TestController.UntilAsync(() => session.Player is { Live: true, Snapshot.Player.Id: "zone-2" });
         Assert.Equal(SessionProblem.None, session.Problem);
+    }
+
+    /// <summary>
+    /// A change that reaches the dispatcher after the end of the circuit watches no player
+    /// </summary>
+    [Fact]
+    public async Task WatchesNothingOnceTheCircuitEnded()
+    {
+        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        await using AsyncServiceScope circuit = controller.Services.CreateAsyncScope();
+        BrowserSession session = circuit.ServiceProvider.GetRequiredService<BrowserSession>();
+        ConcurrentQueue<Action> dispatcher = new ConcurrentQueue<Action>();
+        session.Start(new KeptChoices("luxplayer-1", "Kitchen", "artists"), action =>
+        {
+            dispatcher.Enqueue(action);
+            return Task.CompletedTask;
+        });
+        await TestController.UntilAsync(() =>
+        {
+            while (dispatcher.TryDequeue(out Action? action))
+                action();
+            return session.Player is { Live: true, Snapshot: not null };
+        });
+
+        await luxDsp.SendPlayersAsync(FakeLuxDsp.Kitchen("zone-2"));
+        await TestController.UntilAsync(() => controller.Players.Players is [{ Id: "zone-2" }] && !dispatcher.IsEmpty);
+        session.Dispose();
+        foreach (Action action in dispatcher)
+            action();
+
+        Assert.Equal("kitchen", session.MusicPlayerId);
+        await TestController.UntilAsync(() => luxDsp.Followed.Values.All(string.IsNullOrEmpty));
     }
 
     #endregion

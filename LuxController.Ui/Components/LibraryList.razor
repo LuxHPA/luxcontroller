@@ -58,11 +58,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private MusicList? _list;
 
     /// <summary>
-    /// The list whose order was read
-    /// </summary>
-    private string? _ordered;
-
-    /// <summary>
     /// The order the browser keeps, without a name for none; <see langword="null"/> until it is read
     /// </summary>
     private TableOrder? _order;
@@ -82,19 +77,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     protected override void OnInitialized() => this.Commands.PlaylistsChanged += this.OnPlaylistsChanged;
 
     /// <inheritdoc/>
-    protected override void OnParametersSet()
-    {
-        if (this._ordered != this.List)
-            this._order = null;
-    }
-
-    /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // The browser answers only once the page is drawn
-        if (this._ordered == this.List)
+        if (!firstRender)
             return;
-        this._ordered = this.List;
         string kept = await this.Script.OrderAsync(this.List) ?? string.Empty;
         this._order = new TableOrder(kept.TrimStart(Descending), kept.StartsWith(Descending));
         this.StateHasChanged();
@@ -154,7 +141,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     #region Properties
 
     /// <summary>
-    /// The list, as the API names it
+    /// The list, as the API names it, the same as long as it is drawn
     /// </summary>
     [Parameter, EditorRequired]
     public string List { get; set; } = string.Empty;
