@@ -43,6 +43,8 @@ public static class ControllerHost
         });
         builder.WebHost.UseStaticWebAssets();
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(config.Bind));
+        // The console and the file of Program hold the log on every system, without the event log of Windows
+        builder.Logging.ClearProviders().AddConsole();
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
         // The keys of the antiforgery tokens stay in the data folder across restarts and updates; the application name,
