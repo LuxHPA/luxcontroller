@@ -3,6 +3,7 @@
 
 using LuxController.Ui.Services;
 using LuxHPA.Api;
+using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -47,6 +48,32 @@ public sealed class BrowserSessionTests
         await luxDsp.SendPlayersAsync(FakeLuxDsp.Kitchen("zone-2"));
         await TestController.UntilAsync(() => session.Player is { Live: true, Snapshot.Player.Id: "zone-2" });
         Assert.Equal(SessionProblem.None, session.Problem);
+    }
+
+    /// <summary>
+    /// A track the player chosen could not play shows in a snackbar, in the language of the browser
+    /// </summary>
+    [Fact]
+    public async Task ShowsTheTracksThatFail()
+    {
+        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        await using AsyncServiceScope circuit = controller.Services.CreateAsyncScope();
+        BrowserSession session = circuit.ServiceProvider.GetRequiredService<BrowserSession>();
+        Toasts toasts = circuit.ServiceProvider.GetRequiredService<Toasts>();
+        session.TrackFailed += circuit.ServiceProvider.GetRequiredService<MusicCommands>().ShowTrackFailure;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("it-IT");
+        session.Start(new KeptChoices("luxplayer-1", "Kitchen", "artists"), action =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+        await TestController.UntilAsync(() => session.Player is { Live: true, Snapshot: not null });
+
+        await luxDsp.SendAsync("kitchen", PlayState.Loading, new FailedTrack(1, "So What"));
+
+        await TestController.UntilAsync(() => toasts.Current is not null);
+        Assert.Equal((ToastKind.Error, "Impossibile riprodurre: So What"), (toasts.Current!.Kind, toasts.Current.Title));
     }
 
     /// <summary>

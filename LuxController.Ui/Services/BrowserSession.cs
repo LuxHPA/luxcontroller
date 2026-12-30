@@ -11,7 +11,7 @@ namespace LuxController.Ui.Services;
 
 /// <summary>
 /// What a browser commands: its player, chosen among those of the music server and kept for the next visit, and what is in
-/// the way. Its members are used, and its event comes, on the dispatcher of the pages
+/// the way. Its members are used, and its events come, on the dispatcher of the pages
 /// </summary>
 public sealed class BrowserSession : IDisposable
 {
@@ -151,6 +151,12 @@ public sealed class BrowserSession : IDisposable
     private void OnChanged() => this.Post(this.Refresh);
 
     /// <summary>
+    /// Takes the failure of a track of the player watched
+    /// </summary>
+    /// <param name="title">The title of the track</param>
+    private void OnTrackFailed(string title) => this.Post(() => this.TrackFailed?.Invoke(title));
+
+    /// <summary>
     /// Takes a change from the thread it happened on, which knows nothing of the language of the browser
     /// </summary>
     /// <param name="take">What takes it, on the dispatcher of the pages</param>
@@ -173,7 +179,7 @@ public sealed class BrowserSession : IDisposable
         {
             this._watch?.Dispose();
             this.MusicPlayerId = listed?.Id;
-            this._watch = listed is null ? null : this._hub.Watch(listed.Id, this.OnChanged);
+            this._watch = listed is null ? null : this._hub.Watch(listed.Id, this.OnChanged, this.OnTrackFailed);
         }
         this.Changed?.Invoke();
     }
@@ -294,6 +300,11 @@ public sealed class BrowserSession : IDisposable
     /// A property changed
     /// </summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// The player chosen could not play a track, told with its title
+    /// </summary>
+    public event Action<string>? TrackFailed;
 
     #endregion
 }

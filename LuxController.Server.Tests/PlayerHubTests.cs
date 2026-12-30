@@ -21,8 +21,8 @@ public sealed class PlayerHubTests
     {
         await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
         await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-        IPlayerWatch first = controller.Players.Watch("kitchen", () => { });
-        IPlayerWatch second = controller.Players.Watch("kitchen", () => { });
+        IPlayerWatch first = controller.Players.Watch("kitchen", () => { }, _ => { });
+        IPlayerWatch second = controller.Players.Watch("kitchen", () => { }, _ => { });
         await TestController.UntilAsync(() => controller.Players.Live && first.Current.Live);
         Assert.Equal("Kitchen", Assert.Single(controller.Players.Players).Name);
         Assert.Equal(["", "kitchen"], luxDsp.Followed.Values.Order());
@@ -32,7 +32,7 @@ public sealed class PlayerHubTests
         Assert.Same(first.Current, second.Current);
 
         first.Dispose();
-        first = controller.Players.Watch("study", () => { });
+        first = controller.Players.Watch("study", () => { }, _ => { });
         await TestController.UntilAsync(() => first.Current.Live);
         Assert.Equal(["", "kitchen", "study"], luxDsp.Followed.Values.Order());
 
@@ -51,7 +51,7 @@ public sealed class PlayerHubTests
         FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
         string address = luxDsp.Address.AbsoluteUri;
         await using TestController controller = await TestController.StartAsync(luxDsp.Address);
-        IPlayerWatch watch = controller.Players.Watch("kitchen", () => { });
+        IPlayerWatch watch = controller.Players.Watch("kitchen", () => { }, _ => { });
         await TestController.UntilAsync(() => controller.Players.Live && watch.Current.Live);
         for (int sent = 0; sent < 20; sent++)
             await luxDsp.SendAsync("kitchen", PlayState.Playing);

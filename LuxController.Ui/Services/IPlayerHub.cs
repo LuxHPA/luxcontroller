@@ -17,8 +17,11 @@ public interface IPlayerHub
     /// </summary>
     /// <param name="playerId">The id of the player on the music server</param>
     /// <param name="changed">Told each change of the player, on a thread of the connection</param>
+    /// <param name="trackFailed">
+    /// Told the title of each track the player could not play while it is watched, on a thread of the connection
+    /// </param>
     /// <returns>The player, watched until it is disposed</returns>
-    IPlayerWatch Watch(string playerId, Action changed);
+    IPlayerWatch Watch(string playerId, Action changed, Action<string> trackFailed);
 
     /// <summary>
     /// Reads <see cref="Statuses"/>, which are many and change often, for a page that shows a signal path

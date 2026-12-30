@@ -113,8 +113,9 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// </summary>
     /// <param name="playerId">The player</param>
     /// <param name="state">What it does</param>
-    public Task SendAsync(string playerId, PlayState state) =>
-        this.TellAsync("Player", Told(playerId, state));
+    /// <param name="failed">The last track that failed</param>
+    public Task SendAsync(string playerId, PlayState state, FailedTrack? failed = null) =>
+        this.TellAsync("Player", Told(playerId, state, failed));
 
     /// <summary>
     /// Sends the state of the music server to every connection
@@ -163,11 +164,13 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// </summary>
     /// <param name="playerId">The player</param>
     /// <param name="state">What it does</param>
+    /// <param name="failed">The last track that failed</param>
     /// <returns>The state</returns>
-    private static PlayerSnapshot Told(string playerId, PlayState state) => new PlayerSnapshot(
+    private static PlayerSnapshot Told(string playerId, PlayState state, FailedTrack? failed = null) => new PlayerSnapshot(
         new ControlPlayer(playerId, playerId, state, [], false, RepeatMode.Off, RadioState.Off, new PlayerVolume(VolumeKind.Fixed, null, null, false)),
         null,
-        new QueueSummary(0, null, null, "1"));
+        new QueueSummary(0, null, null, "1"),
+        Failed: failed);
 
     #endregion
 

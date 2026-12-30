@@ -27,6 +27,11 @@ internal sealed class PlayerWatch : IPlayerWatch
     /// </summary>
     private readonly Action _changed;
 
+    /// <summary>
+    /// Told the title of each track the player could not play
+    /// </summary>
+    private readonly Action<string> _trackFailed;
+
     #endregion
 
     #region Constructor
@@ -37,12 +42,15 @@ internal sealed class PlayerWatch : IPlayerWatch
     /// <param name="hub">The hub that gives the player</param>
     /// <param name="player">The player</param>
     /// <param name="changed">Told each change of the player</param>
-    public PlayerWatch(PlayerHub hub, SharedPlayer player, Action changed)
+    /// <param name="trackFailed">Told the title of each track the player could not play</param>
+    public PlayerWatch(PlayerHub hub, SharedPlayer player, Action changed, Action<string> trackFailed)
     {
         this._hub = hub;
         this._player = player;
         this._changed = changed;
+        this._trackFailed = trackFailed;
         player.Changed += changed;
+        player.TrackFailed += trackFailed;
     }
 
     #endregion
@@ -53,6 +61,7 @@ internal sealed class PlayerWatch : IPlayerWatch
     public void Dispose()
     {
         this._player.Changed -= this._changed;
+        this._player.TrackFailed -= this._trackFailed;
         this._hub.Release(this._player);
     }
 

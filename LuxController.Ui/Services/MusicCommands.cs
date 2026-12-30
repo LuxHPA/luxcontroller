@@ -173,6 +173,12 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
     public Task ReadFailedAsync(Exception error, Func<Task> retry, Action? closed = null) =>
         toasts.ErrorAsync(texts["player.browseFailed"], texts.Cause(error), new ToastAction(texts["common.retry"], retry, closed));
 
+    /// <summary>
+    /// Shows that the player chosen could not play a track
+    /// </summary>
+    /// <param name="title">The title of the track</param>
+    public void ShowTrackFailure(string title) => _ = toasts.ErrorAsync(texts.TrackFailure(title));
+
     #endregion
 
     #region Private methods

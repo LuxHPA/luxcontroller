@@ -30,6 +30,11 @@ internal sealed class SharedPlayer : IAsyncDisposable
     /// </summary>
     private LuxDspConnection? _connection;
 
+    /// <summary>
+    /// The title of the track that failed with the change being taken, told once <see cref="_gate"/> is free
+    /// </summary>
+    private string? _failed;
+
     #endregion
 
     #region Constructor
@@ -93,6 +98,7 @@ internal sealed class SharedPlayer : IAsyncDisposable
         void Show() => this.View = new PlayerView(player.Current, player.ReceivedAt, true);
 
         player.Answered += Show;
+        player.TrackFailed += title => this._failed = title;
         connection.Opened += () => this.Take(connection, () =>
         {
             player.ReadAgain(reopened: true);
@@ -109,13 +115,14 @@ internal sealed class SharedPlayer : IAsyncDisposable
 
     /// <summary>
     /// Changes the state from an event of a connection, while it is the current one, and tells it when
-    /// <see cref="View"/> is another one
+    /// <see cref="View"/> is another one, with the track that failed
     /// </summary>
     /// <param name="connection">The connection</param>
     /// <param name="action">The change</param>
     private void Take(LuxDspConnection connection, Action action)
     {
         PlayerView before;
+        string? failed;
 
         lock (this._gate)
         {
@@ -125,8 +132,12 @@ internal sealed class SharedPlayer : IAsyncDisposable
             action();
             if (ReferenceEquals(this.View, before))
                 return;
+            failed = this._failed;
+            this._failed = null;
         }
         this.Tell();
+        if (failed is not null)
+            this.TrackFailed?.Invoke(failed);
     }
 
     #endregion
@@ -156,6 +167,11 @@ internal sealed class SharedPlayer : IAsyncDisposable
     /// <see cref="View"/> changed
     /// </summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// The player could not play a track, told with its title
+    /// </summary>
+    public event Action<string>? TrackFailed;
 
     #endregion
 }

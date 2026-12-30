@@ -119,7 +119,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     }
 
     /// <inheritdoc/>
-    public IPlayerWatch Watch(string playerId, Action changed)
+    public IPlayerWatch Watch(string playerId, Action changed, Action<string> trackFailed)
     {
         lock (this._gate)
         {
@@ -130,7 +130,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
                 this._watched.Add(playerId, player);
             }
             player.Watchers++;
-            return new PlayerWatch(this, player, changed);
+            return new PlayerWatch(this, player, changed, trackFailed);
         }
     }
 

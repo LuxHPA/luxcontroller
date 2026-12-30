@@ -99,14 +99,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
 
     /// <inheritdoc/>
-    public void Dispose() => this.Session.Changed -= this.StateHasChanged;
+    public void Dispose()
+    {
+        this.Session.Changed -= this.StateHasChanged;
+        this.Session.TrackFailed -= this.Commands.ShowTrackFailure;
+    }
 
     #endregion
 
     #region Protected methods
 
     /// <inheritdoc/>
-    protected override void OnInitialized() => this.Session.Changed += this.StateHasChanged;
+    protected override void OnInitialized()
+    {
+        this.Session.Changed += this.StateHasChanged;
+        this.Session.TrackFailed += this.Commands.ShowTrackFailure;
+    }
 
     /// <inheritdoc/>
     protected override void OnAfterRender(bool firstRender)
