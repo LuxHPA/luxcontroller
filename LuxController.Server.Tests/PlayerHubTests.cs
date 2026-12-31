@@ -69,7 +69,8 @@ public sealed class PlayerHubTests
     }
 
     /// <summary>
-    /// What the music server offers is there while it is connected, and asked again each time it connects
+    /// What the music server offers is there while it is connected, and asked again each time it connects and when the
+    /// settings name another one that is connected already
     /// </summary>
     [Fact]
     public async Task AsksWhatTheMusicServerOffers()
@@ -85,6 +86,10 @@ public sealed class PlayerHubTests
 
         await luxDsp.SendControlAsync(ControlState.Connected);
         await TestController.UntilAsync(() => controller.Players.Info is not null);
+
+        luxDsp.MusicServerName = "Other";
+        await luxDsp.SendControlAsync(ControlState.Connected, 1);
+        await TestController.UntilAsync(() => controller.Players.Info?.MusicServerName == "Other");
     }
 
     /// <summary>

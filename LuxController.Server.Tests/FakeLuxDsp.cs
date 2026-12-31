@@ -88,7 +88,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
                 : Results.Text($"{key} {size}", "image/png");
         });
         this._app.MapGet("/api/player", () => Results.Json(
-            new ControlInfo("Music", ControlState.Connected, false, true, false, Radio: false), ApiJsonContext.Relaxed.ControlInfo));
+            new ControlInfo(this.MusicServerName, ControlState.Connected, false, true, false, Radio: false), ApiJsonContext.Relaxed.ControlInfo));
         this._app.MapHub<PlayersHub>("/hubs/live");
     }
 
@@ -121,7 +121,8 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// Sends the state of the music server to every connection
     /// </summary>
     /// <param name="state">The state</param>
-    public Task SendControlAsync(ControlState state) => this.TellAsync("Changed", ControlPlane(state));
+    /// <param name="settings">The revision of the settings that name the music server</param>
+    public Task SendControlAsync(ControlState state, long settings = 0) => this.TellAsync("Changed", ControlPlane(state, settings));
 
     /// <summary>
     /// Sends the players of the music server to every connection
@@ -155,9 +156,10 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// A control plane without players of its own
     /// </summary>
     /// <param name="state">The state of the music server</param>
+    /// <param name="settings">The revision of the settings</param>
     /// <returns>The control plane</returns>
-    private static ControlSnapshot ControlPlane(ControlState state) => new ControlSnapshot(
-        [s_status], [], new RuntimeSettings(0, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
+    private static ControlSnapshot ControlPlane(ControlState state, long settings = 0) => new ControlSnapshot(
+        [s_status], [], new RuntimeSettings(settings, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
 
     /// <summary>
     /// The state of a player without a track
@@ -185,6 +187,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// The sessions it takes
     /// </summary>
     public ConcurrentDictionary<string, bool> Sessions { get; } = new ConcurrentDictionary<string, bool>();
+
+    /// <summary>
+    /// The name of the music server
+    /// </summary>
+    public string MusicServerName { get; set; } = "Music";
 
     /// <summary>
     /// The sessions opened

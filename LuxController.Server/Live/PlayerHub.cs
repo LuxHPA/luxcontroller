@@ -61,6 +61,11 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private ulong _controlRevision;
 
     /// <summary>
+    /// The revision of the settings of LuxDSP that name the music server of <see cref="Control"/>
+    /// </summary>
+    private long _settingsRevision;
+
+    /// <summary>
     /// The revision of <see cref="Statuses"/>
     /// </summary>
     private ulong _statusRevision;
@@ -233,7 +238,8 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private LuxDspConnection Listen(LuxDspClient client)
     {
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
-        connection.ControlStateSeen += (control, revision) => this.TakeControl(connection, client, control, revision);
+        connection.ControlStateSeen += (header, revision) =>
+            this.TakeControl(connection, client, header.Control, header.Settings.Revision, revision);
         connection.Changed += (control, revision) => this.TakeWhole(connection, client, control, revision);
         connection.ReadWholeControl(this._statusWatchers > 0);
         connection.PlayersChanged += players => this.Take(connection, players);
@@ -324,7 +330,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     {
         bool taken;
 
-        this.TakeControl(connection, client, control.Control, revision);
+        this.TakeControl(connection, client, control.Control, control.Settings.Revision, revision);
         lock (this._gate)
         {
             taken = connection == this._list && this._statusWatchers > 0 && revision > this._statusRevision;
@@ -358,14 +364,18 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     }
 
     /// <summary>
-    /// Takes a state of the music server newer than the one seen, and asks a music server that connected what it offers
+    /// Takes a state of the music server newer than the one seen, and asks a music server that connected, or that new
+    /// settings may have named, what it offers
     /// </summary>
     /// <param name="connection">The connection it came from</param>
     /// <param name="client">The LuxDSP of the connection</param>
     /// <param name="control">The state</param>
-    /// <param name="revision">Its revision</param>
-    private void TakeControl(LuxDspConnection connection, LuxDspClient client, ControlState control, ulong revision)
+    /// <param name="settings">The revision of the settings that name the music server</param>
+    /// <param name="revision">The revision of the state</param>
+    private void TakeControl(
+        LuxDspConnection connection, LuxDspClient client, ControlState control, long settings, ulong revision)
     {
+        bool named;
         bool asks;
 
         lock (this._gate)
@@ -373,16 +383,18 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
             if (connection != this._list || revision <= this._controlRevision)
                 return;
             this._controlRevision = revision;
-            asks = control == ControlState.Connected && !this._informed;
+            named = settings != this._settingsRevision;
+            this._settingsRevision = settings;
+            asks = control == ControlState.Connected && (named || !this._informed);
             if (control == this.Control && !asks)
                 return;
             this.Control = control;
             this._informed = asks;
-            if (!asks)
+            if (named || !asks)
                 this.Info = null;
         }
         if (asks)
-            _ = this.AskInfoAsync(connection, client);
+            _ = this.AskInfoAsync(connection, client, settings);
         this.Changed?.Invoke();
     }
 
@@ -391,8 +403,9 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     /// </summary>
     /// <param name="connection">The connection that told the state</param>
     /// <param name="client">The LuxDSP of the connection</param>
+    /// <param name="settings">The revision of the settings that name the music server</param>
     /// <returns>A task that completes with the answer</returns>
-    private async Task AskInfoAsync(LuxDspConnection connection, LuxDspClient client)
+    private async Task AskInfoAsync(LuxDspConnection connection, LuxDspClient client, long settings)
     {
         ControlInfo? info = null;
 
@@ -408,7 +421,8 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
         }
         lock (this._gate)
         {
-            if (connection != this._list || this.Control != ControlState.Connected)
+            if (connection != this._list || settings != this._settingsRevision
+                || this.Control != ControlState.Connected)
                 return;
             this._informed = info is not null;
             this.Info = info;
