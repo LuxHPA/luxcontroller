@@ -5,18 +5,24 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @inject MusicCommands Commands
 
-@* The volume of a player: a bar over its levels, − and + for a player that goes by steps and tells no level, the mute alone where there is nothing else to move, nothing for a fixed one *@
-@if (Volume is { Kind: VolumeKind.Absolute, Scale.Count: > 1 })
+@* The volume of a player: a bar over its levels, − and + for a player that goes by steps and tells no level, the mute
+   alone where there is nothing else to move, nothing for a fixed one. The bar is another one on other levels, so that
+   the browser ends a gesture on those of before *@
+@switch (_slider.Offer)
 {
-    <VolumeBar Value="@(_moving ?? Math.Max(0, Volume.Scale.IndexOf(Volume.Value)))" Maximum="@(Volume.Scale.Count - 1)" Text="@Level" Muted="Volume.Muted" ValueChanged="@(index => _moving = index)" Released="SetAsync" Mute="MuteAsync" />
-}
-else if (Volume is { Kind: VolumeKind.Incremental, Value: null })
-{
-    <VolumeBar Muted="Volume.Muted" Stepped="StepAsync" DownLabel="@L["player.volumeDown"]" UpLabel="@L["player.volumeUp"]" Mute="MuteAsync" />
-}
-else if (Volume.Kind != VolumeKind.Fixed)
-{
-    <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "player.unmute" : "player.mute"]" OnClick="MuteAsync" />
+    case VolumeOffer.Slider:
+        IReadOnlyList<double?> levels = _slider.Levels;
+        <VolumeBar @key="levels" Value="_slider.Position" Maximum="_slider.Maximum"
+                   Text="@Formats.VolumeLabel(_slider.Level)" Muted="Volume.Muted"
+                   ValueChanged="@(position => _slider.Hold(levels, position))"
+                   Released="@(position => SetAsync(levels, position))" Mute="MuteAsync" />
+        break;
+    case VolumeOffer.Steps:
+        <VolumeBar Muted="Volume.Muted" Stepped="StepAsync" DownLabel="@L["player.volumeDown"]" UpLabel="@L["player.volumeUp"]" Mute="MuteAsync" />
+        break;
+    case VolumeOffer.Mute:
+        <IconButton Icon="@(Volume.Muted ? LuxIcons.Muted : LuxIcons.Volume)" Label="@L[Volume.Muted ? "player.unmute" : "player.mute"]" OnClick="MuteAsync" />
+        break;
 }
 
 @code {
@@ -32,25 +38,33 @@ else if (Volume.Kind != VolumeKind.Fixed)
     #region Fields
 
     /// <summary>
-    /// The index of the level the slider is on, until the player has it; <see langword="null"/> for the one of the player
+    /// The control of the volume, which holds the slider until the player has its level
     /// </summary>
-    private double? _moving;
+    private readonly VolumeSlider _slider = new VolumeSlider();
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => this._slider.Show(this.Volume);
 
     #endregion
 
     #region Private methods
 
     /// <summary>
-    /// Sends the level the slider is left on
+    /// Sends the level the slider is left on, unless the volume has other levels since the gesture started
     /// </summary>
-    /// <param name="index">The index of the level on the scale</param>
+    /// <param name="levels">The levels the gesture started on</param>
+    /// <param name="position">The position of the slider</param>
     /// <returns>A task that completes when the player has the level</returns>
-    private async Task SetAsync(double index)
+    private async Task SetAsync(IReadOnlyList<double?> levels, double position)
     {
-        this._moving = index;
-        await this.Commands.SendAsync(new PlayerCommand.SetVolume(this.Volume.Scale![(int)index]), Failure);
-        if (this._moving == index)
-            this._moving = null;
+        if (!this._slider.Hold(levels, position))
+            return;
+        await this.Commands.SendAsync(new PlayerCommand.SetVolume(this._slider.Level), Failure);
+        this._slider.Settle(levels, position);
     }
 
     /// <summary>
@@ -69,11 +83,6 @@ else if (Volume.Kind != VolumeKind.Fixed)
     #endregion
 
     #region Properties
-
-    /// <summary>
-    /// The level shown, in dB
-    /// </summary>
-    private string Level => Formats.VolumeLabel(this._moving is double index ? this.Volume.Scale![(int)index] : this.Volume.Value);
 
     /// <summary>
     /// The volume as LuxDSP told it last
