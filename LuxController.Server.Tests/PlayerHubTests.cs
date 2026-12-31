@@ -70,7 +70,8 @@ public sealed class PlayerHubTests
 
     /// <summary>
     /// What the music server offers is there while it is connected, and asked again each time it connects and when the
-    /// settings name another one that is connected already
+    /// settings name another one that is connected already; the last answer stays until the new one, and a request that
+    /// fails is made again
     /// </summary>
     [Fact]
     public async Task AsksWhatTheMusicServerOffers()
@@ -87,6 +88,19 @@ public sealed class PlayerHubTests
         await luxDsp.SendControlAsync(ControlState.Connected);
         await TestController.UntilAsync(() => controller.Players.Info is not null);
 
+        ControlInfo last = controller.Players.Info!;
+        TaskCompletionSource asked = new TaskCompletionSource();
+        luxDsp.Informing = asked.Task;
+        int told = 0;
+        controller.Players.Changed += () => told++;
+        await luxDsp.SendControlAsync(ControlState.Connected, 1);
+        await TestController.UntilAsync(() => told == 1);
+        Assert.Same(last, controller.Players.Info);
+        asked.SetException(new InvalidOperationException());
+        await TestController.UntilAsync(() => told == 2);
+        Assert.Same(last, controller.Players.Info);
+
+        luxDsp.Informing = Task.CompletedTask;
         luxDsp.MusicServerName = "Other";
         await luxDsp.SendControlAsync(ControlState.Connected, 1);
         await TestController.UntilAsync(() => controller.Players.Info?.MusicServerName == "Other");

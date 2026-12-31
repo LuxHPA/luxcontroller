@@ -375,7 +375,6 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private void TakeControl(
         LuxDspConnection connection, LuxDspClient client, ControlState control, long settings, ulong revision)
     {
-        bool named;
         bool asks;
 
         lock (this._gate)
@@ -383,14 +382,13 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
             if (connection != this._list || revision <= this._controlRevision)
                 return;
             this._controlRevision = revision;
-            named = settings != this._settingsRevision;
+            asks = control == ControlState.Connected && (settings != this._settingsRevision || !this._informed);
             this._settingsRevision = settings;
-            asks = control == ControlState.Connected && (named || !this._informed);
             if (control == this.Control && !asks)
                 return;
             this.Control = control;
             this._informed = asks;
-            if (named || !asks)
+            if (!asks)
                 this.Info = null;
         }
         if (asks)
@@ -399,7 +397,8 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     }
 
     /// <summary>
-    /// Asks what the music server offers; after a failure the next state asks again
+    /// Asks what the music server offers, which the last answer tells until the new one; after a failure the next state
+    /// asks again
     /// </summary>
     /// <param name="connection">The connection that told the state</param>
     /// <param name="client">The LuxDSP of the connection</param>
@@ -425,7 +424,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
                 || this.Control != ControlState.Connected)
                 return;
             this._informed = info is not null;
-            this.Info = info;
+            this.Info = info ?? this.Info;
         }
         this.Changed?.Invoke();
     }

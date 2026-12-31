@@ -87,8 +87,13 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
                 ? Results.StatusCode(StatusCodes.Status304NotModified)
                 : Results.Text($"{key} {size}", "image/png");
         });
-        this._app.MapGet("/api/player", () => Results.Json(
-            new ControlInfo(this.MusicServerName, ControlState.Connected, false, true, false, Radio: false), ApiJsonContext.Relaxed.ControlInfo));
+        this._app.MapGet("/api/player", async () =>
+        {
+            await this.Informing;
+            return Results.Json(
+                new ControlInfo(this.MusicServerName, ControlState.Connected, false, true, false, Radio: false),
+                ApiJsonContext.Relaxed.ControlInfo);
+        });
         this._app.MapHub<PlayersHub>("/hubs/live");
     }
 
@@ -207,6 +212,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// What the answer to who asks the list of the players waits for
     /// </summary>
     public Task Listing { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What the answer to who asks what the music server offers waits for
+    /// </summary>
+    public Task Informing { get; set; } = Task.CompletedTask;
 
     /// <summary>
     /// The last revision
