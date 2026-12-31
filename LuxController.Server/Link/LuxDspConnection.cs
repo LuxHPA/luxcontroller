@@ -85,25 +85,13 @@ public sealed class LuxDspConnection : LiveConnection, IAsyncDisposable
     /// </summary>
     /// <param name="read">The reading, which stops with the token</param>
     /// <returns>A task that completes when it is read or the connection dropped</returns>
-    public async Task ReadAsync(Func<CancellationToken, Task> read)
+    public Task ReadAsync(Func<CancellationToken, Task> read)
     {
         CancellationToken open = this._opening.Token;
 
-        for (long attempts = 0; !open.IsCancellationRequested; attempts++)
-        {
-            try
-            {
-                await read(open);
-                return;
-            }
-            catch (Exception error)
-            {
-                if (open.IsCancellationRequested)
-                    return;
-                this._logger.LogWarning(error, "state of LuxDSP not read");
-            }
-            await Task.Delay(LiveRetry.Delay(attempts), open).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        }
+        return RepeatedReading.RunAsync(
+            () => read(open), () => !open.IsCancellationRequested,
+            error => this._logger.LogWarning(error, "state of LuxDSP not read"), open);
     }
 
     /// <inheritdoc/>
