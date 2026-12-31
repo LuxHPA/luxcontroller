@@ -4,6 +4,7 @@
 using LuxController.Ui.Localization;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Web.Services;
 using Microsoft.Extensions.Localization;
 
@@ -285,9 +286,9 @@ public sealed class BrowserSession : IDisposable
         SessionProblem.Several => this._texts["problems.several"].Value,
         SessionProblem.Unreachable => this._texts["server.unreachable"].Value,
         SessionProblem.LoginNeeded => this._texts["problems.loginNeeded"].Value,
-        SessionProblem.NoControl => this._texts["server.noControl"].Value,
-        SessionProblem.CredentialsRejected => this._texts["control.state.credentials_rejected"].Value,
-        SessionProblem.ControlUnreachable => this._texts["control.state.unreachable"].Value,
+        SessionProblem.NoControl => this._texts.Cause(ControlState.None),
+        SessionProblem.CredentialsRejected => this._texts.Cause(ControlState.CredentialsRejected),
+        SessionProblem.ControlUnreachable => this._texts.Cause(ControlState.Unreachable),
         SessionProblem.PlayerMissing => this._texts["server.targetMissing", this.PlayerName!, this.Info!.MusicServerName].Value,
         _ => this._texts["server.connecting"].Value,
     };

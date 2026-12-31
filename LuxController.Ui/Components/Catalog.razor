@@ -3,7 +3,6 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@using LuxHPA.Api.Json
 @inject BrowserSession Session
 @inject ControllerScript Script
 @inject FolderPaths Paths
@@ -89,7 +88,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private async Task<Page<MusicItem>> ReadAsync(string player, int offset, int count, CancellationToken cancellation)
     {
         if (this.Root == Services && !this.Inside)
-            return MusicItems.Of(await this.Session.Reader.BrowseAsync(player, Services, null, offset, count, ApiJsonContext.Tolerant.PageService, cancellation), MusicItems.Of);
+            return MusicItems.Of(await this.Session.Reader.ServicesAsync(player, offset, count, cancellation), MusicItems.Of);
 
         string path = this.Folder is not null ? MusicCatalogs.Folder(this.Folder) : this.Service is not null ? MusicCatalogs.Service(this.Service) : this.Root;
         return MusicItems.Of(await this.Session.Reader.CatalogAsync(player, path, offset, count, cancellation), item => this.Items.Of(item, this.Root));

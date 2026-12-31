@@ -5,7 +5,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 @inherits SessionComponent
 @using LuxHPA.Api.Client
-@using LuxHPA.Api.Json
 @using LuxHPA.Design.Lists
 @inject Formats Formats
 
@@ -111,7 +110,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>The items</returns>
     private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
     {
-        QueuePage page = await this.Session.Reader.QueueAsync(this.Session.MusicPlayerId!, offset, count, ApiJsonContext.Tolerant.QueuePage, cancellation);
+        QueuePage page = await this.Session.Reader.QueueAsync(this.Session.MusicPlayerId!, offset, count, cancellation);
 
         if (offset == 0)
             this._read = page.Version;

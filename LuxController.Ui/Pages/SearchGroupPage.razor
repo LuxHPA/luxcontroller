@@ -4,7 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @page "/search/{Group:regex(^(artists|albums|tracks|playlists)$)}"
-@using LuxHPA.Api.Json
+@using LuxHPA.Api.Client
 @inject BrowserSession Session
 @inject MusicItems Items
 
@@ -32,10 +32,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>The matches</returns>
     private async Task<Page<MusicItem>> ReadAsync(string player, string text, int offset, int count, CancellationToken cancellation) => this.Group switch
     {
-        "artists" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageArtist, cancellation), this.Items.Of),
-        "albums" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageAlbum, cancellation), this.Items.Of),
-        "tracks" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PageTrack, cancellation), track => this.Items.Of(track)),
-        _ => MusicItems.Of(await this.Session.Reader.SearchAsync(player, this.Group, text, offset, count, ApiJsonContext.Tolerant.PagePlaylist, cancellation), this.Items.Of),
+        "artists" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, LibraryKinds.Artists, text, offset, count, cancellation), this.Items.Of),
+        "albums" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, LibraryKinds.Albums, text, offset, count, cancellation), this.Items.Of),
+        "tracks" => MusicItems.Of(await this.Session.Reader.SearchAsync(player, LibraryKinds.Tracks, text, offset, count, cancellation), track => this.Items.Of(track)),
+        _ => MusicItems.Of(await this.Session.Reader.SearchAsync(player, LibraryKinds.Playlists, text, offset, count, cancellation), this.Items.Of),
     };
 
     #endregion

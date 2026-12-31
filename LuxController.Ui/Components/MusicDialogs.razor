@@ -12,11 +12,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @* Carries out the actions of the items; those that ask something first do it in a dialog *@
 <PlaylistPicker @ref="_picker" Create="CreatePlaylistAsync" />
 
-<ConfirmDialog @ref="_nameDialog" Closable Title="@_nameTitle" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_nameConfirm" ConfirmDisabled="@string.IsNullOrWhiteSpace(_name)" Loading="_running" Confirmed="NameAsync">
+<ConfirmDialog @ref="_nameDialog" Closable Title="@_naming.Title" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_naming.Confirm" ConfirmDisabled="@string.IsNullOrWhiteSpace(_name)" Loading="_running" Confirmed="NameAsync">
     <LuxTextInput Label="@L["player.name"]" AutoComplete="off" Autofocus Immediate @bind-Value="_name" @onkeydown="@(key => key.Key == "Enter" ? NameAsync() : Task.CompletedTask)" />
 </ConfirmDialog>
 
-<ConfirmDialog @ref="_endDialog" Title="@_endTitle" Text="@_endText" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_endConfirm" Danger Loading="_running" Confirmed="@(() => FinishAsync(_endDialog!, _ended))" />
+<ConfirmDialog @ref="_endDialog" Title="@_ending.Title" Text="@_ending.Text" CancelLabel="@L["common.cancel"]" ConfirmLabel="@_ending.Confirm" Danger Loading="_running" Confirmed="@(() => FinishAsync(_endDialog!, _ended))" />
 
 <LuxDialog @ref="_infoDialog" Title="@_infoTitle" Width="520">
     <HeaderContent><CloseButton OnClick="@(() => _infoDialog!.HideAsync())" /></HeaderContent>
@@ -54,14 +54,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private LuxDialog? _infoDialog;
 
     /// <summary>
-    /// The title of <see cref="_nameDialog"/>
+    /// What <see cref="_nameDialog"/> says
     /// </summary>
-    private string _nameTitle = string.Empty;
-
-    /// <summary>
-    /// The label that confirms the name
-    /// </summary>
-    private string _nameConfirm = string.Empty;
+    private MusicPrompt _naming = new MusicPrompt(string.Empty, string.Empty);
 
     /// <summary>
     /// The name typed
@@ -74,19 +69,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     private Func<string, Task<bool>> _named = default!;
 
     /// <summary>
-    /// The title of <see cref="_endDialog"/>
+    /// What <see cref="_endDialog"/> says
     /// </summary>
-    private string _endTitle = string.Empty;
-
-    /// <summary>
-    /// What ends
-    /// </summary>
-    private string _endText = string.Empty;
-
-    /// <summary>
-    /// The label that confirms the end
-    /// </summary>
-    private string _endConfirm = string.Empty;
+    private MusicPrompt _ending = new MusicPrompt(string.Empty, string.Empty);
 
     /// <summary>
     /// What ends it, and whether it did
@@ -158,11 +143,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 break;
             case MusicAction.Rename:
                 Playlist playlist = items[0].Playlist!;
-                await this.AskNameAsync(this.L["player.renamePlaylistTitle"], this.L["player.renamePlaylist"], playlist.Name, name => this.Commands.EditPlaylistAsync(playlist, new PlaylistEdit.Rename(name)));
+                await this.AskNameAsync(MusicPrompt.RenamePlaylist(this.L), playlist.Name, name => this.Commands.EditPlaylistAsync(playlist, new PlaylistEdit.Rename(name)));
                 break;
             case MusicAction.Delete:
                 Playlist deleted = items[0].Playlist!;
-                await this.AskEndAsync(this.L["player.deletePlaylistTitle", deleted.Name], this.L["player.deletePlaylistText", this.Session.Info?.MusicServerName ?? string.Empty], this.L["player.deletePlaylist"], () => this.DeleteAsync(deleted));
+                await this.AskEndAsync(MusicPrompt.DeletePlaylist(deleted, this.Session.Info?.MusicServerName ?? string.Empty, this.L), () => this.DeleteAsync(deleted));
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(action), action, null);
@@ -181,18 +166,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// </summary>
     /// <returns>A task that completes when the dialog is open</returns>
     public Task SaveQueueAsync() =>
-        this.AskNameAsync(this.L["player.saveQueueTitle"], this.L["common.save"], string.Empty, this.Commands.SaveQueueAsync);
+        this.AskNameAsync(MusicPrompt.SaveQueue(this.L), string.Empty, this.Commands.SaveQueueAsync);
 
     /// <summary>
     /// Asks whether to clear the queue of all but the track that plays, and clears it
     /// </summary>
     /// <returns>A task that completes when the dialog is open</returns>
-    public Task ClearQueueAsync()
-    {
-        PlayerSnapshot player = this.Session.Player!.Snapshot!;
-
-        return this.AskEndAsync(this.L["player.clearQueueTitle"], player.Queue.ClearText(player.Player.Name, this.L), this.L["player.clear"], () => this.Commands.SendAsync(new PlayerCommand.ClearQueue()));
-    }
+    public Task ClearQueueAsync() =>
+        this.AskEndAsync(MusicPrompt.ClearQueue(this.Session.Player!.Snapshot!, this.L), () => this.Commands.SendAsync(new PlayerCommand.ClearQueue()));
 
     #endregion
 
@@ -204,7 +185,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <param name="created">What is done with the playlist, which tells its failures; the dialog closes in any case, as the playlist is there</param>
     /// <returns>A task that completes when the dialog is open</returns>
     private Task CreatePlaylistAsync(Func<Playlist, Task> created) =>
-        this.AskNameAsync(this.L["player.newPlaylist"], this.L["player.createPlaylist"], string.Empty, async name =>
+        this.AskNameAsync(MusicPrompt.CreatePlaylist(this.L), string.Empty, async name =>
         {
             if (await this.Commands.CreatePlaylistAsync(name) is not Playlist playlist)
                 return false;
@@ -215,15 +196,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// Asks the name of a playlist
     /// </summary>
-    /// <param name="title">The title of the dialog</param>
-    /// <param name="confirm">The label that confirms</param>
+    /// <param name="prompt">What the dialog says</param>
     /// <param name="name">The name to start from</param>
     /// <param name="named">What is done with the name; the dialog stays open when it was not done</param>
     /// <returns>A task that completes when the dialog is open</returns>
-    private Task AskNameAsync(string title, string confirm, string name, Func<string, Task<bool>> named)
+    private Task AskNameAsync(MusicPrompt prompt, string name, Func<string, Task<bool>> named)
     {
-        this._nameTitle = title;
-        this._nameConfirm = confirm;
+        this._naming = prompt;
         this._name = name;
         this._named = named;
         this.StateHasChanged();
@@ -239,16 +218,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <summary>
     /// Asks whether to end something
     /// </summary>
-    /// <param name="title">The title of the dialog</param>
-    /// <param name="text">What ends</param>
-    /// <param name="confirm">The label that confirms</param>
+    /// <param name="prompt">What the dialog says</param>
     /// <param name="ended">What ends it; the dialog stays open when it was not done</param>
     /// <returns>A task that completes when the dialog is open</returns>
-    private Task AskEndAsync(string title, string text, string confirm, Func<Task<bool>> ended)
+    private Task AskEndAsync(MusicPrompt prompt, Func<Task<bool>> ended)
     {
-        this._endTitle = title;
-        this._endText = text;
-        this._endConfirm = confirm;
+        this._ending = prompt;
         this._ended = ended;
         this.StateHasChanged();
         return this._endDialog!.ShowAsync();

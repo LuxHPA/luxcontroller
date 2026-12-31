@@ -6,7 +6,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 @page "/playlists/{*Ref}"
 @implements IDisposable
 @using LuxHPA.Api.Client
-@using LuxHPA.Api.Json
 @using LuxHPA.Design.Lists
 @inject BrowserSession Session
 @inject MusicCommands Commands
@@ -76,7 +75,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>The tracks</returns>
     private async Task<Page<MusicItem>> ReadAsync(int offset, int count, CancellationToken cancellation)
     {
-        PlaylistDetail detail = await this.Session.Reader.LibraryAsync("playlists", this.Ref, offset, count, ApiJsonContext.Tolerant.PlaylistDetail, cancellation);
+        PlaylistDetail detail = await this.Session.Reader.PlaylistAsync(this.Ref!, offset, count, cancellation);
 
         if (offset == 0)
         {

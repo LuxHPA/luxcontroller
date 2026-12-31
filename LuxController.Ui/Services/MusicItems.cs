@@ -60,7 +60,7 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     /// <returns>The item</returns>
     public MusicItem Of(Playlist playlist) => new MusicItem(playlist.Ref, playlist.Name, Addresses.Playlist(playlist.Ref), LuxIcons.Playlist, MusicActions.Of(playlist, session.Info))
     {
-        Subtitle = playlist.TrackCount is int tracks ? formats.TracksLabel(tracks) : null,
+        Subtitle = formats.TracksLabel(playlist),
         ImageKey = playlist.ImageKey,
         Playlist = playlist,
     };
@@ -73,7 +73,7 @@ public sealed class MusicItems(BrowserSession session, Formats formats, IStringL
     /// <returns>The item</returns>
     public MusicItem Of(Track track, Album? album = null) => new MusicItem(track.Ref, track.Title, null, LuxIcons.TrackPlaceholder, MusicActions.Of(track, session.Info))
     {
-        Subtitle = album is null || track.Artist != album.Artist ? track.Artist : null,
+        Subtitle = album is null ? track.Artist : track.ArtistOn(album),
         ImageKey = track.ImageKey ?? album?.ImageKey,
         Track = track,
     };

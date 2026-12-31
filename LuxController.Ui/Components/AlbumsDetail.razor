@@ -3,7 +3,6 @@ SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
-@using LuxHPA.Api.Json
 @inject BrowserSession Session
 @inject MusicItems Items
 
@@ -53,13 +52,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
         if (this.List == "artists")
         {
-            ArtistDetail artist = await this.Session.Reader.LibraryAsync(this.List, this.Ref, offset, count, ApiJsonContext.Tolerant.ArtistDetail, cancellation);
+            ArtistDetail artist = await this.Session.Reader.ArtistAsync(this.Ref, offset, count, cancellation);
             this._item = this.Items.Of(artist.Artist);
             albums = artist.Albums;
         }
         else
         {
-            GenreDetail genre = await this.Session.Reader.LibraryAsync(this.List, this.Ref, offset, count, ApiJsonContext.Tolerant.GenreDetail, cancellation);
+            GenreDetail genre = await this.Session.Reader.GenreAsync(this.Ref, offset, count, cancellation);
             this._item = this.Items.Of(genre.Genre);
             albums = genre.Albums;
         }

@@ -4,7 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 *@
 
 @implements IDisposable
-@using LuxHPA.Api.Json
+@using LuxHPA.Api.Client
 @inject BrowserSession Session
 @inject ControllerScript Script
 @inject MusicCommands Commands
@@ -102,11 +102,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     /// <returns>The items</returns>
     private async Task<Page<MusicItem>> ReadAsync(int offset, int count, LibrarySort? sort, string? filter, CancellationToken cancellation) => this.List switch
     {
-        "artists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageArtist, cancellation, sort, filter), this.Items.Of),
-        "albums" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageAlbum, cancellation, sort, filter), this.Items.Of),
-        "genres" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageGenre, cancellation, sort, filter), this.Items.Of),
-        "playlists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, cancellation, sort, filter), this.Items.Of),
-        "tracks" => MusicItems.Of(await this.Session.Reader.LibraryAsync(this.List, null, offset, count, ApiJsonContext.Tolerant.PageTrack, cancellation, sort, filter), track => this.Items.Of(track)),
+        "artists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(LibraryKinds.Artists, offset, count, cancellation, sort, filter), this.Items.Of),
+        "albums" => MusicItems.Of(await this.Session.Reader.LibraryAsync(LibraryKinds.Albums, offset, count, cancellation, sort, filter), this.Items.Of),
+        "genres" => MusicItems.Of(await this.Session.Reader.LibraryAsync(LibraryKinds.Genres, offset, count, cancellation, sort, filter), this.Items.Of),
+        "playlists" => MusicItems.Of(await this.Session.Reader.LibraryAsync(LibraryKinds.Playlists, offset, count, cancellation, sort, filter), this.Items.Of),
+        "tracks" => MusicItems.Of(await this.Session.Reader.LibraryAsync(LibraryKinds.Tracks, offset, count, cancellation, sort, filter), track => this.Items.Of(track)),
         _ => throw new InvalidOperationException($"No list {this.List} in the library"),
     };
 
