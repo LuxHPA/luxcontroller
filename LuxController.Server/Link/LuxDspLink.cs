@@ -12,7 +12,7 @@ namespace LuxController.Server.Link;
 /// <summary>
 /// The link of this server to its one LuxDSP, at the address of the settings or found on the network when it is the only
 /// one there. It tries until LuxDSP answers; from then on the client and the live connections come back by
-/// themselves. A LuxDSP that asks for a sign-in stops the link until its address changes. The link looks for a LuxDSP
+/// themselves. A LuxDSP that asks for a sign-in stops the link until the settings are saved again. The link looks for a LuxDSP
 /// found on the network when it no longer answers at its address
 /// </summary>
 public sealed class LuxDspLink : BackgroundService, ILuxDspLink

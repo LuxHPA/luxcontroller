@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </ChildContent>
     <Actions>
         <LuxButton OnClick="@(() => _dialog!.HideAsync())">@L["common.cancel"]</LuxButton>
-        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(!_choice.Valid || _choice.Address?.Root == Link.Chosen)" OnClick="SaveAsync">@L["common.save"]</LuxButton>
+        <LuxButton Appearance="LuxButtonAppearance.Primary" Disabled="@(!_choice.Valid || (_choice.Address?.Root == Link.Chosen && Link.State != LinkState.LoginNeeded))" OnClick="SaveAsync">@L["common.save"]</LuxButton>
     </Actions>
 </LuxDialog>
 

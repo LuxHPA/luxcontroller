@@ -42,7 +42,7 @@ public sealed class LuxDspLinkTests
 
     /// <summary>
     /// A LuxDSP that asks for a sign-in after the link opened is told so and asked no more, with a player watched too;
-    /// another address is linked to
+    /// the same address chosen again is asked once more, and another address is linked to
     /// </summary>
     /// <param name="chosen">Its address is of the settings; otherwise it was found on the network</param>
     [Theory]
@@ -66,6 +66,13 @@ public sealed class LuxDspLinkTests
         int openings = restarted.Openings;
         await Task.Delay(TimeSpan.FromSeconds(4));
         Assert.Equal((LinkState.LoginNeeded, openings), (controller.Link.Current.State, restarted.Openings));
+
+        if (chosen)
+        {
+            controller.Link.Choose(restarted.Address);
+            await TestController.UntilAsync(() =>
+                controller.Link.Current.State == LinkState.LoginNeeded && restarted.Openings > openings);
+        }
 
         await using FakeLuxDsp other = await FakeLuxDsp.StartAsync();
         network[0] = other.Address;

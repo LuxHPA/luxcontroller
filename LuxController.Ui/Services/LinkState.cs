@@ -30,7 +30,7 @@ public enum LinkState
 
     /// <summary>
     /// The address leads to LuxDSP through a proxy, where it asks for a sign-in; the link waits for
-    /// another address
+    /// the settings to be saved again
     /// </summary>
     LoginNeeded,
 
