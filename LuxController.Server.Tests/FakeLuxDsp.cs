@@ -71,8 +71,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         });
-        this._app.MapGet("/api/setup", () => Results.Json(
-            new SetupState(this.LoginRequired, false), ApiJsonContext.Relaxed.SetupState));
+        this._app.MapGet("/api/setup", () =>
+        {
+            this.Openings++;
+            return Results.Json(new SetupState(this.LoginRequired, false), ApiJsonContext.Relaxed.SetupState);
+        });
         this._app.MapPost("/api/auth/login", (HttpContext context) =>
         {
             string session = $"{++this.Logins}";
@@ -90,6 +93,7 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
         });
         this._app.MapGet("/api/player", async () =>
         {
+            this.Asks++;
             await this.Informing;
             return Results.Json(
                 new ControlInfo(this.MusicServerName, ControlState.Connected, false, true, false, Radio: false),
@@ -135,7 +139,9 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// </summary>
     /// <param name="state">The state</param>
     /// <param name="settings">The revision of the settings that name the music server</param>
-    public Task SendControlAsync(ControlState state, long settings = 0) => this.TellAsync("Changed", ControlPlane(state, settings));
+    /// <param name="source">The music server they name</param>
+    public Task SendControlAsync(ControlState state, long settings = 0, SourceSettings? source = null) =>
+        this.TellAsync("Changed", ControlPlane(state, settings, source));
 
     /// <summary>
     /// Sends the players of the music server to every connection
@@ -170,9 +176,13 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// </summary>
     /// <param name="state">The state of the music server</param>
     /// <param name="settings">The revision of the settings</param>
+    /// <param name="source">The music server they name</param>
     /// <returns>The control plane</returns>
-    private static ControlSnapshot ControlPlane(ControlState state, long settings = 0) => new ControlSnapshot(
-        [s_status], [], new RuntimeSettings(settings, null, 0, new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
+    private static ControlSnapshot ControlPlane(
+        ControlState state, long settings = 0, SourceSettings? source = null) => new ControlSnapshot(
+        [s_status], [],
+        new RuntimeSettings(settings, source, 0,
+            new EngineSettings { MultiThreaded = false, Backend = new EngineBackend.Cpu() }), 0, state);
 
     /// <summary>
     /// The state of a player without a track
@@ -223,6 +233,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     public string MusicServerName { get; set; } = "Music";
 
     /// <summary>
+    /// The times a client asked to open a session, also those that ended at the sign-in
+    /// </summary>
+    public int Openings { get; private set; }
+
+    /// <summary>
     /// The sessions opened
     /// </summary>
     public int Logins { get; private set; }
@@ -246,6 +261,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// What the answer to who asks what the music server offers waits for
     /// </summary>
     public Task Informing { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// The times it was asked what the music server offers
+    /// </summary>
+    public int Asks { get; private set; }
 
     /// <summary>
     /// The last revision

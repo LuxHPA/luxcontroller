@@ -226,12 +226,9 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     private LuxDspConnection Listen(LuxDspClient client)
     {
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
-        this._control = new FollowedControl(client, action => this.Inform(connection, action), this._loggers.CreateLogger<FollowedControl>())
-        {
-            ForgetsOnFailure = true,
-        };
-        connection.ControlStateSeen += (header, revision) =>
-            this.TakeControl(connection, header.Control, header.Settings.Revision, revision);
+        this._control = new FollowedControl(
+            client, action => this.Inform(connection, action), this._loggers.CreateLogger<FollowedControl>());
+        connection.ControlStateSeen += (header, revision) => this.TakeControl(connection, header, revision);
         connection.Changed += (control, revision) => this.TakeWhole(connection, control, revision);
         connection.ReadWholeControl(this._statusWatchers > 0);
         connection.PlayersChanged += players => this.Take(connection, players);
@@ -303,7 +300,7 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     {
         bool taken;
 
-        this.TakeControl(connection, control.Control, control.Settings.Revision, revision);
+        this.TakeControl(connection, ControlHeader.Of(control), revision);
         lock (this._gate)
         {
             taken = connection == this._list && this._statusWatchers > 0 && revision > this._statusRevision;
@@ -341,17 +338,16 @@ public sealed class PlayerHub : IHostedService, IPlayerHub
     /// settings may have named, what it offers
     /// </summary>
     /// <param name="connection">The connection it came from</param>
-    /// <param name="control">The state</param>
-    /// <param name="settings">The revision of the settings that name the music server</param>
+    /// <param name="control">The state, with the settings that name the music server</param>
     /// <param name="revision">The revision of the state</param>
-    private void TakeControl(LuxDspConnection connection, ControlState control, long settings, ulong revision)
+    private void TakeControl(LuxDspConnection connection, ControlHeader control, ulong revision)
     {
         lock (this._gate)
         {
             if (connection != this._list || revision <= this._controlRevision)
                 return;
             this._controlRevision = revision;
-            if (!this._control!.Take(control, settings, connection.Stopping))
+            if (!this._control!.Take(control, connection.Stopping))
                 return;
         }
         this.Changed?.Invoke();

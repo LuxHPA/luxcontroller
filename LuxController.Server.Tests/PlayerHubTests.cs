@@ -70,8 +70,8 @@ public sealed class PlayerHubTests
 
     /// <summary>
     /// What the music server offers is there while it is connected, and asked again each time it connects and when the
-    /// settings name another one that is connected already; the last answer stays until the new one or a failure, after
-    /// which the request is made again by itself
+    /// settings change while it is connected; the last answer stays until the new one, also after a failure, which has
+    /// the request made again by itself, and goes at once when the settings name another music server
     /// </summary>
     [Fact]
     public async Task AsksWhatTheMusicServerOffers()
@@ -96,13 +96,19 @@ public sealed class PlayerHubTests
         await luxDsp.SendControlAsync(ControlState.Connected, 1);
         await TestController.UntilAsync(() => told == 1);
         Assert.Same(last, controller.Players.Info);
+        luxDsp.MusicServerName = "Renamed";
+        int asks = luxDsp.Asks;
         asked.SetException(new InvalidOperationException());
-        await TestController.UntilAsync(() => told >= 2);
-        Assert.Null(controller.Players.Info);
-
-        luxDsp.MusicServerName = "Other";
+        await TestController.UntilAsync(() => luxDsp.Asks > asks);
+        Assert.Same(last, controller.Players.Info);
         luxDsp.Informing = Task.CompletedTask;
-        await TestController.UntilAsync(() => controller.Players.Info?.MusicServerName == "Other");
+        await TestController.UntilAsync(() => controller.Players.Info?.MusicServerName == "Renamed");
+
+        luxDsp.Informing = new TaskCompletionSource().Task;
+        await luxDsp.SendControlAsync(ControlState.Connected, 2,
+            new SourceSettings.Plex("http://other:32400", null, []));
+        await TestController.UntilAsync(() => controller.Players.Info is null);
+        Assert.Equal(ControlState.Connected, controller.Players.Control);
     }
 
     /// <summary>
