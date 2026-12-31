@@ -11,9 +11,9 @@ namespace LuxController.Server.Link;
 
 /// <summary>
 /// The link of this server to its one LuxDSP, at the address of the settings or found on the network when it is the only
-/// one there. It tries until the session opens; from then on the client and the live connections come back by
-/// themselves. The link tries again when LuxDSP asks for a sign-in, and looks for a LuxDSP found on the network
-/// when it no longer answers at its address
+/// one there. It tries until LuxDSP answers; from then on the client and the live connections come back by
+/// themselves. A LuxDSP that asks for a sign-in stops the link until its address changes. The link looks for a LuxDSP
+/// found on the network when it no longer answers at its address
 /// </summary>
 public sealed class LuxDspLink : BackgroundService, ILuxDspLink
 {
@@ -163,14 +163,14 @@ public sealed class LuxDspLink : BackgroundService, ILuxDspLink
                 _ => LinkState.Unreachable,
             };
             this.Tell(new LinkStatus(state, state == LinkState.Open ? client : null), address);
-            if (state != LinkState.Open)
+            if (state == LinkState.Unreachable)
             {
                 await Task.Delay(LiveRetry.Delay(attempts++), cancellationToken);
                 continue;
             }
 
             attempts = 0;
-            await this.LostAsync(client, chosen is null, cancellationToken);
+            await this.WatchAsync(client, chosen is null, cancellationToken);
         }
     }
 
@@ -190,20 +190,20 @@ public sealed class LuxDspLink : BackgroundService, ILuxDspLink
     }
 
     /// <summary>
-    /// Waits until LuxDSP asks for a sign-in, or, for one found on the network, until it no longer answers and the only
-    /// one there has another address
+    /// Tells when LuxDSP asks for a sign-in and, for one found on the network, waits until its players no longer arrive
+    /// and the only one there has another address
     /// </summary>
     /// <param name="client">The LuxDSP</param>
     /// <param name="found">It was found on the network</param>
     /// <param name="cancellationToken">Stops the wait</param>
     /// <returns>A task that completes when the link is to be opened again</returns>
-    private async Task LostAsync(LuxDspClient client, bool found, CancellationToken cancellationToken)
+    private async Task WatchAsync(LuxDspClient client, bool found, CancellationToken cancellationToken)
     {
         while (true)
         {
             await Task.Delay(s_searchPause, cancellationToken);
             if (client.LoginNeeded)
-                return;
+                this.Tell(new LinkStatus(LinkState.LoginNeeded), client.Address);
             if (!found || this._live)
                 continue;
             List<DiscoveredServer> servers = await this.SearchAsync(cancellationToken);

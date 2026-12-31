@@ -10,7 +10,7 @@ namespace LuxController.Server.Link;
 
 /// <summary>
 /// A connection to the live hub of a LuxDSP over the session of its client. When LuxDSP refuses the session, the
-/// connection opens again on a new one
+/// connection opens again on a new one; a LuxDSP that asks for a sign-in ends it
 /// </summary>
 public sealed class LuxDspConnection : LiveConnection, IAsyncDisposable
 {
@@ -119,15 +119,21 @@ public sealed class LuxDspConnection : LiveConnection, IAsyncDisposable
     /// <summary>
     /// Opens the connection again once a session takes the place of the refused one
     /// </summary>
-    /// <returns>A task that completes when the connection opened, or was refused again</returns>
+    /// <returns>A task that completes when the connection opened or was refused again, or LuxDSP asked for a
+    /// sign-in</returns>
     private async Task ReopenAsync()
     {
         long attempts = this._refusals++;
+        SessionOutcome outcome;
 
         do
+        {
             await Task.Delay(LiveRetry.Delay(attempts++), this.Stopping);
-        while (await this._client.ReplaceSessionAsync(this._session, this.Stopping) != SessionOutcome.Open);
-        await this.StartAsync(this.Stopping);
+            outcome = await this._client.ReplaceSessionAsync(this._session, this.Stopping);
+        }
+        while (outcome == SessionOutcome.Unreachable);
+        if (outcome == SessionOutcome.Open)
+            await this.StartAsync(this.Stopping);
     }
 
     #endregion

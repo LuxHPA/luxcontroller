@@ -29,7 +29,8 @@ public enum LinkState
     Unreachable,
 
     /// <summary>
-    /// The address leads to LuxDSP through a proxy, where it asks for a sign-in; the attempts go on
+    /// The address leads to LuxDSP through a proxy, where it asks for a sign-in; the link waits for
+    /// another address
     /// </summary>
     LoginNeeded,
 

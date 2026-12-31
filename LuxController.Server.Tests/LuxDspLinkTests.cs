@@ -41,29 +41,38 @@ public sealed class LuxDspLinkTests
     }
 
     /// <summary>
-    /// A LuxDSP that asks for a sign-in after the link opened is told so, and is linked to again once it gives a
-    /// session
+    /// A LuxDSP that asks for a sign-in after the link opened is told so and asked no more, with a player watched too;
+    /// another address is linked to
     /// </summary>
     /// <param name="chosen">Its address is of the settings; otherwise it was found on the network</param>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TellsTheSignInAskedAfterTheLinkOpened(bool chosen)
+    public async Task StopsAtTheSignInAskedAfterTheLinkOpened(bool chosen)
     {
         FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
         string address = luxDsp.Address.AbsoluteUri;
+        List<Uri> network = [luxDsp.Address];
         await using TestController controller = await TestController.StartAsync(
-            chosen ? luxDsp.Address : null, [luxDsp.Address]);
-        await TestController.UntilAsync(() => controller.Players.Live);
+            chosen ? luxDsp.Address : null, network);
+        using IPlayerWatch watch = controller.Players.Watch("kitchen", () => { }, _ => { });
+        await TestController.UntilAsync(() => controller.Players.Live && watch.Current.Live);
 
         await luxDsp.DisposeAsync();
         await using FakeLuxDsp restarted = await FakeLuxDsp.StartAsync(address, loginRequired: true);
         await TestController.UntilAsync(() => controller.Link.Current.State == LinkState.LoginNeeded);
         Assert.Equal((false, 0), (controller.Players.Live, restarted.Logins));
 
-        restarted.LoginRequired = false;
+        int openings = restarted.Openings;
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        Assert.Equal((LinkState.LoginNeeded, openings), (controller.Link.Current.State, restarted.Openings));
+
+        await using FakeLuxDsp other = await FakeLuxDsp.StartAsync();
+        network[0] = other.Address;
+        if (chosen)
+            controller.Link.Choose(other.Address);
         await TestController.UntilAsync(() =>
-            controller.Link.Current.State == LinkState.Open && controller.Players.Live);
+            controller.Link.Current.Client?.Address == other.Address && controller.Players.Live && watch.Current.Live);
     }
 
     /// <summary>
