@@ -13,6 +13,15 @@ namespace LuxController.Server.Link;
 /// </summary>
 public sealed class LuxDspClient : SessionClient
 {
+    #region Fields
+
+    /// <summary>
+    /// LuxDSP asked for a sign-in
+    /// </summary>
+    private volatile bool _loginNeeded;
+
+    #endregion
+
     #region Constructor
 
     /// <summary>
@@ -68,6 +77,17 @@ public sealed class LuxDspClient : SessionClient
 
     #endregion
 
+    #region Protected methods
+
+    /// <inheritdoc/>
+    protected override Task<AuthSession?> OpenRemoteAsync(Uri address, CancellationToken cancellationToken)
+    {
+        this._loginNeeded = true;
+        return base.OpenRemoteAsync(address, cancellationToken);
+    }
+
+    #endregion
+
     #region Properties
 
     /// <summary>
@@ -79,6 +99,11 @@ public sealed class LuxDspClient : SessionClient
     /// The cookies of LuxDSP, the one of the session among them
     /// </summary>
     public CookieContainer Cookies { get; }
+
+    /// <summary>
+    /// LuxDSP asked for a sign-in, at the first session or in place of one it no longer takes
+    /// </summary>
+    public bool LoginNeeded => this._loginNeeded;
 
     /// <summary>
     /// The session open now; <see langword="null"/> before the first

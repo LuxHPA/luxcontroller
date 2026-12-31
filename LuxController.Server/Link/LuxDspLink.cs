@@ -11,15 +11,16 @@ namespace LuxController.Server.Link;
 
 /// <summary>
 /// The link of this server to its one LuxDSP, at the address of the settings or found on the network when it is the only
-/// one there. It tries until the session opens; from then on the client and the live connections come back by themselves,
-/// and the link looks for a LuxDSP found on the network again when it no longer answers at its address
+/// one there. It tries until the session opens; from then on the client and the live connections come back by
+/// themselves. The link tries again when LuxDSP asks for a sign-in, and looks for a LuxDSP found on the network
+/// when it no longer answers at its address
 /// </summary>
 public sealed class LuxDspLink : BackgroundService, ILuxDspLink
 {
     #region Static fields
 
     /// <summary>
-    /// The pause between two searches on the network
+    /// The pause between two searches on the network, and between two looks at an open link
     /// </summary>
     private static readonly TimeSpan s_searchPause = TimeSpan.FromSeconds(5);
 
@@ -152,7 +153,8 @@ public sealed class LuxDspLink : BackgroundService, ILuxDspLink
                 continue;
             }
 
-            if (client?.Address != address)
+            // A client LuxDSP asked for a sign-in still holds the session it no longer takes
+            if (client?.Address != address || client.LoginNeeded)
                 client = new LuxDspClient(address, this._clientLogger);
             LinkState state = await client.ReplaceSessionAsync(null, cancellationToken) switch
             {
@@ -168,9 +170,7 @@ public sealed class LuxDspLink : BackgroundService, ILuxDspLink
             }
 
             attempts = 0;
-            if (chosen is not null)
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            await this.MovedAsync(address, cancellationToken);
+            await this.LostAsync(client, chosen is null, cancellationToken);
         }
     }
 
@@ -190,20 +190,24 @@ public sealed class LuxDspLink : BackgroundService, ILuxDspLink
     }
 
     /// <summary>
-    /// Waits until the LuxDSP found on the network no longer answers and the only one there has another address
+    /// Waits until LuxDSP asks for a sign-in, or, for one found on the network, until it no longer answers and the only
+    /// one there has another address
     /// </summary>
-    /// <param name="address">Its address so far</param>
+    /// <param name="client">The LuxDSP</param>
+    /// <param name="found">It was found on the network</param>
     /// <param name="cancellationToken">Stops the wait</param>
-    /// <returns>A task that completes when LuxDSP has another address</returns>
-    private async Task MovedAsync(Uri address, CancellationToken cancellationToken)
+    /// <returns>A task that completes when the link is to be opened again</returns>
+    private async Task LostAsync(LuxDspClient client, bool found, CancellationToken cancellationToken)
     {
         while (true)
         {
             await Task.Delay(s_searchPause, cancellationToken);
-            if (this._live)
+            if (client.LoginNeeded)
+                return;
+            if (!found || this._live)
                 continue;
-            List<DiscoveredServer> found = await this.SearchAsync(cancellationToken);
-            if (found.Count == 1 && Root(found[0]) != address)
+            List<DiscoveredServer> servers = await this.SearchAsync(cancellationToken);
+            if (servers.Count == 1 && Root(servers[0]) != client.Address)
                 return;
         }
     }

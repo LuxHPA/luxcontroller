@@ -41,6 +41,32 @@ public sealed class LuxDspLinkTests
     }
 
     /// <summary>
+    /// A LuxDSP that asks for a sign-in after the link opened is told so, and is linked to again once it gives a
+    /// session
+    /// </summary>
+    /// <param name="chosen">Its address is of the settings; otherwise it was found on the network</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TellsTheSignInAskedAfterTheLinkOpened(bool chosen)
+    {
+        FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        string address = luxDsp.Address.AbsoluteUri;
+        await using TestController controller = await TestController.StartAsync(
+            chosen ? luxDsp.Address : null, [luxDsp.Address]);
+        await TestController.UntilAsync(() => controller.Players.Live);
+
+        await luxDsp.DisposeAsync();
+        await using FakeLuxDsp restarted = await FakeLuxDsp.StartAsync(address, loginRequired: true);
+        await TestController.UntilAsync(() => controller.Link.Current.State == LinkState.LoginNeeded);
+        Assert.Equal((false, 0), (controller.Players.Live, restarted.Logins));
+
+        restarted.LoginRequired = false;
+        await TestController.UntilAsync(() =>
+            controller.Link.Current.State == LinkState.Open && controller.Players.Live);
+    }
+
+    /// <summary>
     /// The address chosen in the settings takes the place of the one of the environment, also after a restart
     /// </summary>
     [Fact]

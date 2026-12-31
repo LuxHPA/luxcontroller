@@ -71,7 +71,8 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         });
-        this._app.MapGet("/api/setup", () => Results.Json(new SetupState(false, false), ApiJsonContext.Relaxed.SetupState));
+        this._app.MapGet("/api/setup", () => Results.Json(
+            new SetupState(this.LoginRequired, false), ApiJsonContext.Relaxed.SetupState));
         this._app.MapPost("/api/auth/login", (HttpContext context) =>
         {
             string session = $"{++this.Logins}";
@@ -94,6 +95,12 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
                 new ControlInfo(this.MusicServerName, ControlState.Connected, false, true, false, Radio: false),
                 ApiJsonContext.Relaxed.ControlInfo);
         });
+        this._app.MapPost("/api/player/{id}/command", async (string id, HttpContext context) =>
+        {
+            PlayerCommand? command = await context.Request.ReadFromJsonAsync(ApiJsonContext.Relaxed.PlayerCommand);
+            await this.Commanding;
+            this.Commands.Enqueue((id, command!));
+        });
         this._app.MapHub<PlayersHub>("/hubs/live");
     }
 
@@ -105,10 +112,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// Starts a server
     /// </summary>
     /// <param name="address">Where it listens; a free port by default</param>
+    /// <param name="loginRequired">It asks for a sign-in</param>
     /// <returns>The server</returns>
-    public static async Task<FakeLuxDsp> StartAsync(string address = "http://127.0.0.1:0")
+    public static async Task<FakeLuxDsp> StartAsync(string address = "http://127.0.0.1:0", bool loginRequired = false)
     {
-        FakeLuxDsp server = new FakeLuxDsp(address);
+        FakeLuxDsp server = new FakeLuxDsp(address) { LoginRequired = loginRequired };
         await server._app.StartAsync();
         return server;
     }
@@ -194,6 +202,22 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     public ConcurrentDictionary<string, bool> Sessions { get; } = new ConcurrentDictionary<string, bool>();
 
     /// <summary>
+    /// It asks for a sign-in, as through the proxy
+    /// </summary>
+    public bool LoginRequired { get; set; }
+
+    /// <summary>
+    /// The commands it took, each with its player
+    /// </summary>
+    public ConcurrentQueue<(string Player, PlayerCommand Command)> Commands { get; } =
+        new ConcurrentQueue<(string Player, PlayerCommand Command)>();
+
+    /// <summary>
+    /// What the answer to a command waits for
+    /// </summary>
+    public Task Commanding { get; set; } = Task.CompletedTask;
+
+    /// <summary>
     /// The name of the music server
     /// </summary>
     public string MusicServerName { get; set; } = "Music";
@@ -212,6 +236,11 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
     /// What the answer to who asks the list of the players waits for
     /// </summary>
     public Task Listing { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What the answer to who follows a player waits for
+    /// </summary>
+    public Task Following { get; set; } = Task.CompletedTask;
 
     /// <summary>
     /// What the answer to who asks what the music server offers waits for
@@ -258,8 +287,9 @@ internal sealed class FakeLuxDsp : IAsyncDisposable
         /// </summary>
         /// <param name="playerId">The player</param>
         /// <returns>Its state, stopped</returns>
-        public PlayerLive Follow(string playerId)
+        public async Task<PlayerLive> Follow(string playerId)
         {
+            await server.Following;
             server.Followed[this.Context.ConnectionId] = playerId;
             return new PlayerLive(Told(playerId, PlayState.Stopped), ++server.Revision);
         }

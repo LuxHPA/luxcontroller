@@ -70,8 +70,8 @@ public sealed class PlayerHubTests
 
     /// <summary>
     /// What the music server offers is there while it is connected, and asked again each time it connects and when the
-    /// settings name another one that is connected already; the last answer stays until the new one, and a request that
-    /// fails is made again
+    /// settings name another one that is connected already; the last answer stays until the new one or a failure, after
+    /// which the request is made again by itself
     /// </summary>
     [Fact]
     public async Task AsksWhatTheMusicServerOffers()
@@ -97,13 +97,34 @@ public sealed class PlayerHubTests
         await TestController.UntilAsync(() => told == 1);
         Assert.Same(last, controller.Players.Info);
         asked.SetException(new InvalidOperationException());
-        await TestController.UntilAsync(() => told == 2);
-        Assert.Same(last, controller.Players.Info);
+        await TestController.UntilAsync(() => told >= 2);
+        Assert.Null(controller.Players.Info);
 
-        luxDsp.Informing = Task.CompletedTask;
         luxDsp.MusicServerName = "Other";
-        await luxDsp.SendControlAsync(ControlState.Connected, 1);
+        luxDsp.Informing = Task.CompletedTask;
         await TestController.UntilAsync(() => controller.Players.Info?.MusicServerName == "Other");
+    }
+
+    /// <summary>
+    /// A reading that fails on a connection that stays open is made again: the list of the players, and the player
+    /// followed
+    /// </summary>
+    [Fact]
+    public async Task ReadsAgainAfterAFailure()
+    {
+        await using FakeLuxDsp luxDsp = await FakeLuxDsp.StartAsync();
+        luxDsp.Listing = Task.FromException(new InvalidOperationException());
+        luxDsp.Following = Task.FromException(new InvalidOperationException());
+        await using TestController controller = await TestController.StartAsync(luxDsp.Address);
+        using IPlayerWatch watch = controller.Players.Watch("kitchen", () => { }, _ => { });
+        await TestController.UntilAsync(() => controller.Players.Info is not null && luxDsp.Followed.Count == 2);
+        await Task.Delay(500);
+        Assert.Equal((false, false), (controller.Players.Live, watch.Current.Live));
+
+        luxDsp.Listing = Task.CompletedTask;
+        luxDsp.Following = Task.CompletedTask;
+        await TestController.UntilAsync(() => controller.Players.Live && watch.Current.Live);
+        Assert.Equal(1, luxDsp.Logins);
     }
 
     /// <summary>

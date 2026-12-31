@@ -13,6 +13,15 @@ namespace LuxController.Server.Live;
 /// </summary>
 internal sealed class SharedPlayer : IAsyncDisposable
 {
+    #region Static fields
+
+    /// <summary>
+    /// How long LuxDSP has to tell the player followed, before it is asked again
+    /// </summary>
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(5);
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -85,7 +94,7 @@ internal sealed class SharedPlayer : IAsyncDisposable
     #region Private methods
 
     /// <summary>
-    /// Creates the connection that follows the player, each time it opens
+    /// Creates the connection that follows the player each time it opens, asking again until LuxDSP answers
     /// </summary>
     /// <param name="client">The LuxDSP</param>
     /// <returns>The connection, still closed</returns>
@@ -94,16 +103,31 @@ internal sealed class SharedPlayer : IAsyncDisposable
         LuxDspConnection connection = new LuxDspConnection(client, this._loggers.CreateLogger<LuxDspConnection>());
         FollowedPlayer player = new FollowedPlayer(
             connection, action => this.Take(connection, action), () => Environment.TickCount64, this._loggers.CreateLogger<FollowedPlayer>());
+        TaskCompletionSource answered = new TaskCompletionSource();
 
         void Show() => this.View = new PlayerView(player.Current, player.ReceivedAt, true);
 
-        player.Answered += Show;
-        player.TrackFailed += title => this._failed = title;
-        connection.Opened += () => this.Take(connection, () =>
+        player.Answered += () =>
         {
-            player.ReadAgain(reopened: true);
-            player.Follow(this.Id, connection.Stopping);
-        });
+            Show();
+            answered.TrySetResult();
+        };
+        player.TrackFailed += title => this._failed = title;
+        connection.Opened += () =>
+        {
+            this.Take(connection, () => player.ReadAgain(reopened: true));
+            _ = connection.ReadAsync(open =>
+            {
+                answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                this.Take(connection, () =>
+                {
+                    // An answer that came after the patience leaves nothing to ask
+                    if (!player.Follow(this.Id, open))
+                        answered.TrySetResult();
+                });
+                return answered.Task.WaitAsync(s_patience, open);
+            });
+        };
         connection.Interrupted += () => this.Take(connection, () => this.View = this.View with { Live = false });
         connection.PlayerChanged += live => this.Take(connection, () =>
         {
