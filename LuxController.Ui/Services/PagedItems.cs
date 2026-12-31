@@ -50,6 +50,7 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
             {
                 Page<MusicItem> answer = await this.ReadPageAsync(page, cancellation);
                 known = answer.Items;
+                this.Shifted |= fromEnd && this._pages.Count > 0 && answer.Total != this.Total;
                 this._pages[page] = known;
                 this.Total = answer.Total;
             }
@@ -133,6 +134,12 @@ public sealed class PagedItems(Func<int, int, CancellationToken, Task<Page<Music
     /// The items of the whole list, as the last page read told
     /// </summary>
     public int Total { get; private set; }
+
+    /// <summary>
+    /// The length of a list read from its end changed between two pages, which places them apart: the list is to
+    /// be read again
+    /// </summary>
+    public bool Shifted { get; private set; }
 
     #endregion
 }

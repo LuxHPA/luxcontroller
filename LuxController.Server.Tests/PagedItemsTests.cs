@@ -34,6 +34,35 @@ public sealed class PagedItemsTests
 
         Assert.Equal(list.AsEnumerable().Reverse(), read);
         Assert.Equal(total, items.Total);
+        Assert.False(items.Shifted);
+    }
+
+    /// <summary>
+    /// A list from its end that changes length between two pages tells that its places moved; read again, it gives each
+    /// item once
+    /// </summary>
+    /// <param name="change">The items that come, or go when below zero</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public async Task TellsThatAListReadFromItsEndMoved(int change)
+    {
+        List<string> list = Enumerable.Range(0, 250).Select(index => $"{index}").ToList();
+        PagedItems items = Items(list, true);
+        await items.ReadAsync(0, 100, CancellationToken.None);
+        Assert.False(items.Shifted);
+
+        if (change > 0)
+            list.Add("new");
+        else
+            list.RemoveAt(list.Count - 1);
+        await items.ReadAsync(100, 100, CancellationToken.None);
+        Assert.True(items.Shifted);
+
+        PagedItems again = Items(list, true);
+        List<MusicItem> read = await again.ReadAsync(0, list.Count, CancellationToken.None);
+        Assert.Equal(list.AsEnumerable().Reverse(), read.Select(item => item.Ref));
+        Assert.False(again.Shifted);
     }
 
     /// <summary>

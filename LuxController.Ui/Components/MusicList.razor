@@ -353,7 +353,8 @@ else
 
     /// <summary>
     /// Reads the part of the list in view. A reading that fails says so and waits for the retry, while the part stays
-    /// empty; scrolling elsewhere leaves it. Without a retry the part is read again when the list is drawn next
+    /// empty; scrolling elsewhere leaves it. Without a retry the part is read again when the list is drawn next. A list
+    /// whose places moved between two readings is read again whole
     /// </summary>
     /// <param name="request">The part</param>
     /// <returns>Its items, and how many the list has</returns>
@@ -367,6 +368,11 @@ else
             {
                 List<MusicItem> read = await items.ReadAsync(request.StartIndex, request.Count, request.CancellationToken);
 
+                if (items.Shifted)
+                {
+                    _ = this.FollowAsync();
+                    throw Left(request);
+                }
                 _ = this.ReadFormatsAsync(read, this._reading.Token);
                 return new ItemsProviderResult<MusicItem>(read, items.Total);
             }
@@ -383,11 +389,18 @@ else
                 if (await retry.Task.WaitAsync(request.CancellationToken))
                     continue;
                 this._unread = true;
-                // The list takes a reading cancelled by its own request as one to leave
-                throw new OperationCanceledException(request.CancellationToken);
+                throw Left(request);
             }
         }
     }
+
+    /// <summary>
+    /// What ends a reading without items: the list takes one cancelled by its own request as one to leave
+    /// </summary>
+    /// <param name="request">The part of the reading</param>
+    /// <returns>The exception to throw</returns>
+    private static OperationCanceledException Left(ItemsProviderRequest request) =>
+        new OperationCanceledException(request.CancellationToken);
 
     /// <summary>
     /// Reads the items at the places of a selection
