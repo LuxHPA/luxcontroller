@@ -263,6 +263,7 @@ public sealed class BrowserSession : IDisposable
     {
         ControlState.Connected when this.PlayerId is null || this.MusicPlayerId is not null => SessionProblem.None,
         ControlState.Connected => this.Info is null ? SessionProblem.Connecting : SessionProblem.PlayerMissing,
+        ControlState.Connecting => SessionProblem.Connecting,
         ControlState.None => SessionProblem.NoControl,
         ControlState.CredentialsRejected => SessionProblem.CredentialsRejected,
         ControlState.Unreachable => SessionProblem.ControlUnreachable,
@@ -290,6 +291,7 @@ public sealed class BrowserSession : IDisposable
         SessionProblem.CredentialsRejected => this._texts.Cause(ControlState.CredentialsRejected),
         SessionProblem.ControlUnreachable => this._texts.Cause(ControlState.Unreachable),
         SessionProblem.PlayerMissing => this._texts["server.targetMissing", this.PlayerName!, this.Info!.MusicServerName].Value,
+        _ when this._hub.Control == ControlState.Connecting => this._texts.Cause(ControlState.Connecting),
         _ => this._texts["server.connecting"].Value,
     };
 

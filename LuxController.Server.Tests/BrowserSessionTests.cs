@@ -48,6 +48,10 @@ public sealed class BrowserSessionTests
         await luxDsp.SendPlayersAsync(FakeLuxDsp.Kitchen("zone-2"));
         await TestController.UntilAsync(() => session.Player is { Live: true, Snapshot.Player.Id: "zone-2" });
         Assert.Equal(SessionProblem.None, session.Problem);
+
+        await luxDsp.SendControlAsync(ControlState.Connecting);
+        await TestController.UntilAsync(() => session.Problem == SessionProblem.Connecting);
+        Assert.Equal("Connessione al server musicale…", cause);
     }
 
     /// <summary>
