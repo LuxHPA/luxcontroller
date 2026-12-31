@@ -491,7 +491,7 @@ else
 
     /// <summary>
     /// Edits the list if its items are still where the page shows them, and reads it again in any case: a failure can come
-    /// when a part of the edit is done
+    /// when a part of the edit is done. An edit asked while another one runs is not made, and is told
     /// </summary>
     /// <param name="places">The places the edit counts on</param>
     /// <param name="keepSelection">The page already selects the places the items have after the edit</param>
@@ -500,7 +500,10 @@ else
     private async Task EditAsync(IEnumerable<int> places, bool keepSelection, Func<MusicClient, Task> edit)
     {
         if (this._editing)
+        {
+            await this.Commands.ShowChangedAsync(this.Edits!);
             return;
+        }
         this._editing = true;
         bool done = await this.Commands.EditTracksAsync(this.Edits!, () => this._items!.IsCurrentAsync(places, CancellationToken.None), edit);
         await this.ReloadAsync(done && keepSelection);

@@ -137,9 +137,16 @@ public sealed class MusicCommands(BrowserSession session, Toasts toasts, IString
         });
 
         if (done && !current)
-            await toasts.ErrorAsync(texts[list.FailedKey], texts[list.ChangedKey]);
+            await this.ShowChangedAsync(list);
         return done && current;
     }
+
+    /// <summary>
+    /// Shows that an edit of a list was not made, as the list changed in the meantime
+    /// </summary>
+    /// <param name="list">How the list is edited</param>
+    /// <returns>A task that completes when it is shown</returns>
+    public Task ShowChangedAsync(ListEdits list) => toasts.ErrorAsync(texts[list.FailedKey], texts[list.ChangedKey]);
 
     /// <summary>
     /// Asks something to LuxDSP
